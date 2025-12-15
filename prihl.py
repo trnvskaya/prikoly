@@ -609,7 +609,7 @@ def data_view_page():
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                             <h3 style="margin:0;">{row['nazev']}</h3>
                             <span style="background-color:#eff6ff; color:#1d4ed8; padding:4px 12px; border-radius:15px; font-weight:bold;">
-                                {row['skore']:.1f} bodů
+                                {row['skore']:.1f} % skóru
                             </span>
                         </div>
                         <div style="display: flex; gap: 20px; color: #64748b; font-size: 0.9rem; margin-bottom: 15px;">
@@ -828,9 +828,9 @@ def data_view_page():
                     diff = abs(cj_score - m_score)
                     
                     if cj_score > m_score:
-                        st.info(f"💡 V roce {int(latest_year)} měli studenti průměrně o **{diff:.1f} bodů** lepší výsledky v **českém jazyce** ({cj_score:.1f} b) než v matematice ({m_score:.1f} b).")
+                        st.info(f"💡 V roce {int(latest_year)} měli studenti průměrně o **{diff:.1f} % skóru** lepší výsledky v **českém jazyce** ({cj_score:.1f} b) než v matematice ({m_score:.1f} b).")
                     else:
-                        st.info(f"💡 V roce {int(latest_year)} měli studenti průměrně o **{diff:.1f} bodů** lepší výsledky v **matematice** ({m_score:.1f} b) než v českém jazyce ({cj_score:.1f} b).")
+                        st.info(f"💡 V roce {int(latest_year)} měli studenti průměrně o **{diff:.1f} % skóru** lepší výsledky v **matematice** ({m_score:.1f} b) než v českém jazyce ({cj_score:.1f} b).")
                 
                 st.markdown('</div>', unsafe_allow_html=True)
                 
@@ -849,7 +849,7 @@ def data_view_page():
                         <div style="background: linear-gradient(90deg, #eff6ff 0%, #ffffff 100%); padding: 10px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid #3b82f6;">
                             <div style="font-weight: bold; color: #1e293b;">#{idx+1} {row['nazev']}</div>
                             <div style="font-size: 0.85rem; color: #64748b;">
-                                📊 {row['skore']:.1f} bodů • 📍 {row['misto']} • ✅ {row['uspesnost']:.1f}%
+                                📊 {row['skore']:.1f} % skóru • 📍 {row['misto']} • ✅ {row['uspesnost']:.1f}%
                             </div>
                         </div>
                         """, unsafe_allow_html=True)
@@ -869,7 +869,7 @@ def data_view_page():
                         <div style="background: linear-gradient(90deg, #fef3c7 0%, #ffffff 100%); padding: 10px; border-radius: 8px; margin-bottom: 8px; border-left: 4px solid #f59e0b;">
                             <div style="font-weight: bold; color: #1e293b;">{row['nazev']}</div>
                             <div style="font-size: 0.85rem; color: #64748b;">
-                                🎯 {row['konkurence']:.1f}:1 (přihlášek na místo) • 📊 {row['skore']:.1f} bodů
+                                🎯 {row['konkurence']:.1f}:1 (přihlášek na místo) • 📊 {row['skore']:.1f} % skóru
                             </div>
                         </div>
                         """, unsafe_allow_html=True)
@@ -1383,7 +1383,7 @@ def city_detail_page():
                     </div>
                     <div style="text-align:right;">
                         <div style="font-size:1.5rem; font-weight:bold; color:#3b82f6;">{row['skore']:.1f}</div>
-                        <div style="font-size:0.8rem; color:#64748b;">bodů</div>
+                        <div style="font-size:0.8rem; color:#64748b;">% skóru</div>
                     </div>
                 </div>
             </div>
@@ -1417,7 +1417,7 @@ def city_detail_page():
                     <div>
                         <h4 style="margin:0; color:#1e293b;">{row['nazev']}</h4>
                         <div style="color:#64748b; font-size:0.9rem; margin-top:5px;">
-                            📝 {int(row['prihlasek'])} přihlášek • ✅ {int(row['prijato'])} přijato • {row['skore']:.1f} bodů průměr
+                            📝 {int(row['prihlasek'])} přihlášek • ✅ {int(row['prijato'])} přijato • {row['skore']:.1f} % skóru průměr
                         </div>
                     </div>
                     <div style="text-align:right;">
