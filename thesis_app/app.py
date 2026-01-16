@@ -73,19 +73,20 @@ def home_page():
     render_image("hero_image", use_col=True)
 
     # Loga (HD kvalita)
-    st.markdown("<div style='text-align: center; margin-top: 60px; margin-bottom: 30px; color: #555; font-size: 1.0rem;'>Vycházíme z otevřených dat oficiálních institucí:</div>", unsafe_allow_html=True)
+    st.markdown("<div style='text-align: center; margin-top: 60px; margin-bottom: 30px; color: #555; font-size: 1.5rem;'>Vycházíme z otevřených dat oficiálních institucí:</div>", unsafe_allow_html=True)
     
+
     _, c1, c2, c3, _ = st.columns([2, 2, 2, 2, 2], vertical_alignment="center")
-    with c1: render_image("logo_msmt", width=160)
-    with c2: render_image("logo_cermat", width=180)
-    with c3: render_image("logo_npi", width=160)
+    with c1: render_image("logo_msmt", use_col=True)
+    with c2: render_image("logo_cermat", use_col=True)
+    with c3: render_image("logo_npi", use_col=True)
 
     st.markdown("---"); st.write("") 
 
     col_text, col_img = st.columns([1, 1], gap="large", vertical_alignment="center")
     with col_text:
         st.markdown("## Jaká je šance na přijetí?")
-        st.write("Sledujte meziroční trendy v počtech přihlášek. Zjistěte, kde je konkurence největší.")
+        st.write("Sledujte meziroční trendy v počtech přihlášek a kapacitách škol. Náš nástroj vám ukáže, jak se mění přetlak na gymnáziích a středních odborných školách mezi lety 2024 a 2025. Zjistěte, kde je konkurence největší.")
         st.write("")
         st.button("Prozkoumat data", type="primary", key="btn_hero_1", on_click=go_to_page, args=('interest_selection', 'prihlasky'))
     with col_img:
@@ -98,7 +99,7 @@ def home_page():
         render_image("feature_ai", use_col=True)
     with col_text2:
         st.markdown("## Zvládne testy umělá inteligence?")
-        st.write("Součástí projektu je unikátní experiment s velkými jazykovými modely (LLM).")
+        st.write("Součástí projektu je unikátní experiment s velkými jazykovými modely (LLM). Podívejte se na analýzu, jak si moderní AI poradila s ostrými testy od Cermatu v porovnání s reálnými studenty.")
         st.write("")
         st.button("Zobrazit experiment", type="primary", key="btn_hero_2", on_click=go_to_page, args=('quiz',))
 
@@ -108,13 +109,13 @@ def home_page():
     f1, f2, f3 = st.columns(3)
     with f1:
         st.markdown('<div class="footer-title">Přehledné grafy</div>', unsafe_allow_html=True)
-        st.markdown('<div class="footer-text">Data nezobrazujeme staticky. Nástroj umožňuje filtrovat výsledky dynamicky.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="footer-text">Data nezobrazujeme staticky. Nástroj umožňuje filtrovat výsledky podle škol, krajů i let a dynamicky vykresluje grafy pro okamžitý přehled o vybraných parametrech.</div>', unsafe_allow_html=True)
     with f2:
         st.markdown('<div class="footer-title">Data na jednom místě</div>', unsafe_allow_html=True)
-        st.markdown('<div class="footer-text">Propojujeme oddělené datové sady o přijímacím řízení a maturitách.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="footer-text">Propojujeme oddělené datové sady o přijímacím řízení a maturitách. Díky tomu lze na jednom místě sledovat vztah mezi poptávkou po škole a následnými studijními výsledky.</div>', unsafe_allow_html=True)
     with f3:
         st.markdown('<div class="footer-title">Pro rodiče i uchazeče</div>', unsafe_allow_html=True)
-        st.markdown('<div class="footer-text">Nástroj je navržen tak, aby pomohl při rozhodování o výběru školy.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="footer-text">Nástroj je navržen tak, aby pomohl při rozhodování o výběru školy a poskytl reálný obraz o náročnosti studia.</div>', unsafe_allow_html=True)
     
     st.write(""); st.write("")
 
