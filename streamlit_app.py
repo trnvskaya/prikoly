@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import unicodedata
+import numpy as np
 
 # --- HELPER FUNCTIONS ---
 def remove_accents(text):
@@ -21,7 +22,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# --- CUSTOM CSS ---
 # --- CUSTOM CSS ---
 st.markdown("""
 <style>
@@ -68,16 +68,7 @@ st.markdown("""
         border: 1px solid #e2e8f0;
         margin-bottom: 1rem;
         box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-        /* ODSTRANĚNO: cursor: pointer; */
-        /* ODSTRANĚNO: transition: all 0.2s; */
     }
-    /* ODSTRANĚNO celé:
-    .result-container:hover {
-        border-color: #3b82f6;
-        box-shadow: 0 4px 8px rgba(59,130,246,0.1);
-        transform: translateY(-2px);
-    }
-    */
     
     .stProgress > div > div > div > div {
         background-color: #3b82f6;
@@ -114,7 +105,7 @@ def go_to_page(page_name, exam_type=None, interest_type=None, school_id=None, ci
         st.session_state.interest_type = interest_type
     if school_id is not None:
         st.session_state.selected_school_id = school_id
-    if city is not None:  # NOVÉ
+    if city is not None:  
         st.session_state.selected_city = city
 
 def go_back():
@@ -138,7 +129,8 @@ def go_back():
 def load_prihlasky_data():
     """Načte surová data z Parquetu."""
     try:
-        df = pd.read_parquet('NEW DATA PARQUET/Prihlasky_24_25_komplet_FINAL.parquet')
+        # ZMĚNA: Načítáme nový ENRICHED soubor
+        df = pd.read_parquet('Prihlasky_24_25_komplet_ENRICHED.parquet')
         return df
     except FileNotFoundError:
         return None
@@ -154,7 +146,7 @@ def process_filtered_data(df, selected_years):
     else:
         return None, None, None
 
-    # Převod datových typů
+    # Převod datových typů pro skóre
     num_cols = ['c_m_procentni_skor', 'c_procentni_skor', 'm_procentni_skor']
     for col in num_cols:
         if col in df.columns:
@@ -162,47 +154,93 @@ def process_filtered_data(df, selected_years):
             df[col] = df[col].replace({'None': None, 'nan': None, '': None})
             df[col] = pd.to_numeric(df[col], errors='coerce')
 
+    # Převod 'prijat' na čísla
     for i in range(1, 6):
         col = f'ss{i}_prijat'
         if col in df.columns:
             df[col] = df[col].astype(str).replace({'True': '1', 'False': '0', '1': '1', '2': '0', 'None': '0', 'nan': '0'})
             df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).astype(int)
 
-    # Agregace škol
+    # --- AGREGACE ŠKOL ---
     schools_list = []
+    
     for i in range(1, 6):
-        redizo_col = f'ss{i}_redizo'
-        nazev_col = f'ss{i}_nazev_skoly'
-        kraj_col = f'ss{i}_kraj'
-        misto_col = f'ss{i}_misto'
-        prijat_col = f'ss{i}_prijat'
+        prefix = f'ss{i}'
         
-        if nazev_col not in df.columns: 
-            continue
+        # --- MAPPING SLOUPCŮ PRO ENRICHED DATA ---
+        # Hledáme správné názvy sloupců v novém datasetu
+        redizo_col = f'{prefix}_redizo'
+        izo_col = f'{prefix}_izo'
         
-        if redizo_col not in df.columns:
-            df[redizo_col] = None
+        # Tyto sloupce vznikly při merge s Excelem
+        nazev_col = f'{prefix}_Plný název'
+        if nazev_col not in df.columns: nazev_col = f'{prefix}_nazev_skoly' # Fallback
+        
+        kraj_col = f'{prefix}_Území'
+        if kraj_col not in df.columns: kraj_col = f'{prefix}_kraj' # Fallback
+        
+        misto_col = f'{prefix}_Místo' 
+        if misto_col not in df.columns: misto_col = f'{prefix}_misto' # Fallback
+        
+        prijat_col = f'{prefix}_prijat'
 
+        # Pokud sloupec s názvem školy vůbec neexistuje, přeskočíme
+        if nazev_col not in df.columns:
+            continue
+            
+        # Vytvoření podtabulky jen s validními názvy škol
         valid = df[df[nazev_col].notna()].copy()
         
-        if not valid.empty:
-            valid[redizo_col] = valid[redizo_col].fillna(valid[nazev_col])
-            valid[redizo_col] = valid[redizo_col].astype(str)
-            valid[nazev_col] = valid[nazev_col].astype(str).str.strip()
+        if valid.empty:
+            continue
 
-            stats = valid.groupby(redizo_col).agg({
-                'c_m_procentni_skor': 'mean',
-                prijat_col: 'sum',
-                nazev_col: 'first',
-                kraj_col: 'first',
-                misto_col: 'first'
-            }).reset_index()
-            
-            counts = valid.groupby(redizo_col).size().reset_index(name='prihlasek')
-            stats = stats.merge(counts, on=redizo_col)
-            
-            stats.columns = ['redizo', 'skore', 'prijato', 'nazev', 'kraj', 'misto', 'prihlasek']
-            schools_list.append(stats)
+        # --- SJEDNOCENÍ ID (Redizo vs Izo) ---
+        # Vytvoříme 'unique_id' pro seskupení. Preferujeme RED_IZO, pokud není, bereme IZO.
+        # Pokud neexistují sloupce, vytvoříme je jako None
+        if redizo_col not in valid.columns: valid[redizo_col] = None
+        if izo_col not in valid.columns: valid[izo_col] = None
+        
+        valid['unique_id'] = valid[redizo_col].fillna(valid[izo_col])
+        # Fallback kdyby chybělo obojí: použijeme název školy
+        valid['unique_id'] = valid['unique_id'].fillna(valid[nazev_col])
+        valid['unique_id'] = valid['unique_id'].astype(str)
+
+        # Ensure text cols are strings
+        valid[nazev_col] = valid[nazev_col].astype(str).str.strip()
+        if kraj_col in valid.columns: valid[kraj_col] = valid[kraj_col].astype(str)
+        if misto_col in valid.columns: valid[misto_col] = valid[misto_col].astype(str)
+        
+        # Agregace
+        agg_dict = {
+            'c_m_procentni_skor': 'mean',
+            prijat_col: 'sum',
+            nazev_col: 'first',
+        }
+        if kraj_col in valid.columns: agg_dict[kraj_col] = 'first'
+        if misto_col in valid.columns: agg_dict[misto_col] = 'first'
+        
+        stats = valid.groupby('unique_id').agg(agg_dict).reset_index()
+        
+        counts = valid.groupby('unique_id').size().reset_index(name='prihlasek')
+        stats = stats.merge(counts, on='unique_id')
+        
+        # Přejmenování pro sjednocení
+        rename_map = {
+            'unique_id': 'redizo', # Interně budeme používat 'redizo' jako ID klíč
+            'c_m_procentni_skor': 'skore',
+            prijat_col: 'prijato',
+            nazev_col: 'nazev',
+        }
+        if kraj_col in valid.columns: rename_map[kraj_col] = 'kraj'
+        if misto_col in valid.columns: rename_map[misto_col] = 'misto'
+        
+        stats = stats.rename(columns=rename_map)
+        
+        # Doplnění chybějících sloupců pokud nejsou v datech
+        if 'kraj' not in stats.columns: stats['kraj'] = 'Neznámý'
+        if 'misto' not in stats.columns: stats['misto'] = 'Neznámé'
+        
+        schools_list.append(stats)
             
     if schools_list:
         all_schools = pd.concat(schools_list, ignore_index=True)
@@ -218,33 +256,57 @@ def process_filtered_data(df, selected_years):
         
         final_schools['uspesnost'] = (final_schools['prijato'] / final_schools['prihlasek'] * 100).round(1)
         final_schools['skore'] = final_schools['skore'].fillna(0)
-        final_schools['nazev'] = final_schools['nazev'].astype(str).str.strip()
         final_schools = final_schools.sort_values('skore', ascending=False).reset_index(drop=True)
     else:
         final_schools = None
 
-    # Agregace měst
+    # --- AGREGACE MĚST ---
     cities_list = []
     for i in range(1, 6):
-        misto = f'ss{i}_misto'
-        redizo = f'ss{i}_redizo'
-        prijat_col = f'ss{i}_prijat'
-        kraj_col = f'ss{i}_kraj'
+        prefix = f'ss{i}'
+        misto_col = f'{prefix}_Místo'
+        if misto_col not in df.columns: misto_col = f'{prefix}_misto'
         
-        if misto not in df.columns: 
-            continue
+        # Pro počítání unikátních škol ve městě
+        redizo_col = f'{prefix}_redizo'
+        izo_col = f'{prefix}_izo'
+        prijat_col = f'{prefix}_prijat'
+        kraj_col = f'{prefix}_Území'
+        
+        if misto_col not in df.columns: continue
 
-        valid = df[df[misto].notna()].copy()
+        valid = df[df[misto_col].notna()].copy()
+        
+        # Vytvoření pomocného ID pro školu
+        if redizo_col not in valid.columns: valid[redizo_col] = None
+        if izo_col not in valid.columns: valid[izo_col] = None
+        valid['temp_id'] = valid[redizo_col].fillna(valid[izo_col]).fillna('unknown')
+
         if not valid.empty:
-            stats = valid.groupby(misto).agg({
+            agg_dict = {
                 'c_m_procentni_skor': 'mean',
                 prijat_col: 'sum',
-                redizo: 'nunique', 
-                kraj_col: 'first'
-            }).reset_index()
-            counts = valid.groupby(misto).size().reset_index(name='prihlasek')
-            stats = stats.merge(counts, on=misto)
-            stats.columns = ['misto', 'skore', 'prijato', 'pocet_skol', 'kraj', 'prihlasek']
+                'temp_id': 'nunique'
+            }
+            if kraj_col in valid.columns: agg_dict[kraj_col] = 'first'
+            
+            stats = valid.groupby(misto_col).agg(agg_dict).reset_index()
+            counts = valid.groupby(misto_col).size().reset_index(name='prihlasek')
+            stats = stats.merge(counts, on=misto_col)
+            
+            # Rename
+            rename_map = {
+                misto_col: 'misto',
+                'c_m_procentni_skor': 'skore',
+                prijat_col: 'prijato',
+                'temp_id': 'pocet_skol',
+                'prihlasek': 'prihlasek'
+            }
+            if kraj_col in valid.columns: rename_map[kraj_col] = 'kraj'
+            
+            stats = stats.rename(columns=rename_map)
+            if 'kraj' not in stats.columns: stats['kraj'] = ''
+            
             cities_list.append(stats)
 
     if cities_list:
@@ -278,81 +340,10 @@ def get_school_detail_data(df, school_id, selected_years):
     if df is None or school_id is None:
         return None
     
-    # Filter by years
     if selected_years:
         df = df[df['rok'].isin(selected_years)].copy()
     
-    # Převod datových typů - DŮLEŽITÉ: MUSÍ BÝT PŘED AGREGACÍ
-    num_cols = ['c_m_procentni_skor', 'c_procentni_skor', 'm_procentni_skor']
-    for col in num_cols:
-        if col in df.columns:
-            df[col] = df[col].astype(str).str.strip().str.replace(',', '.', regex=False)
-            df[col] = df[col].replace({'None': None, 'nan': None, '': None})
-            df[col] = pd.to_numeric(df[col], errors='coerce')
-    
-    # NOVÉ: Převod prijat na čísla PRO VŠECHNY ss1-ss5
-    for i in range(1, 6):
-        prijat_col = f'ss{i}_prijat'
-        if prijat_col in df.columns:
-            df[prijat_col] = df[prijat_col].astype(str).replace({
-                'True': '1', 'False': '0', '1': '1', '2': '0', 
-                'None': '0', 'nan': '0', '': '0'
-            })
-            df[prijat_col] = pd.to_numeric(df[prijat_col], errors='coerce').fillna(0).astype(int)
-    
-    # Collect all rows where this school appears
-    school_data = []
-    for i in range(1, 6):
-        redizo_col = f'ss{i}_redizo'
-        if redizo_col not in df.columns:
-            continue
-            
-        mask = df[redizo_col].astype(str) == str(school_id)
-        subset = df[mask].copy()
-        
-        if not subset.empty:
-            subset['priorita'] = i
-            # Add relevant columns
-            cols_to_keep = ['rok', 'kolo', 'c_m_procentni_skor', 'c_procentni_skor', 'm_procentni_skor', 'priorita']
-            
-            # Add school-specific columns
-            school_cols = [
-                f'ss{i}_nazev_skoly', f'ss{i}_kraj', f'ss{i}_misto', 
-                f'ss{i}_nazev_oboru', f'ss{i}_kkov', f'ss{i}_forma',
-                f'ss{i}_delka', f'ss{i}_jazyk', f'ss{i}_cizi_jazyk',
-                f'ss{i}_kapacita_skoly', f'ss{i}_kapacita_oboru',
-                f'ss{i}_prijat', f'ss{i}_zrizovatel_txt'
-            ]
-            
-            for col in school_cols:
-                if col in subset.columns:
-                    new_col_name = col.replace(f'ss{i}_', '')
-                    subset[new_col_name] = subset[col]
-                    cols_to_keep.append(new_col_name)
-            
-            school_data.append(subset[cols_to_keep])
-    
-    if school_data:
-        result = pd.concat(school_data, ignore_index=True)
-        
-        # ZAJISTI ŽE prijat JE NUMERIC
-        if 'prijat' in result.columns:
-            result['prijat'] = pd.to_numeric(result['prijat'], errors='coerce').fillna(0).astype(int)
-        
-        return result
-    return None
-
-@st.cache_data
-def get_city_detail_data(df, city_name, selected_years):
-    """Načte detailní data pro konkrétní město."""
-    if df is None or city_name is None:
-        return None
-    
-    # Filter by years
-    if selected_years:
-        df = df[df['rok'].isin(selected_years)].copy()
-    
-    # Převod datových typů
+    # Převod skóre
     num_cols = ['c_m_procentni_skor', 'c_procentni_skor', 'm_procentni_skor']
     for col in num_cols:
         if col in df.columns:
@@ -362,47 +353,141 @@ def get_city_detail_data(df, city_name, selected_years):
     
     # Převod prijat
     for i in range(1, 6):
-        prijat_col = f'ss{i}_prijat'
-        if prijat_col in df.columns:
-            df[prijat_col] = df[prijat_col].astype(str).replace({
-                'True': '1', 'False': '0', '1': '1', '2': '0', 
-                'None': '0', 'nan': '0', '': '0'
-            })
-            df[prijat_col] = pd.to_numeric(df[prijat_col], errors='coerce').fillna(0).astype(int)
+        col = f'ss{i}_prijat'
+        if col in df.columns:
+            df[col] = df[col].astype(str).replace({'True': '1', 'False': '0', '1': '1', '2': '0', 'None': '0', 'nan': '0'})
+            df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).astype(int)
     
-    # Collect all schools in this city
+    # Collect data
+    school_data = []
+    for i in range(1, 6):
+        prefix = f'ss{i}'
+        
+        # Columns mapping based on Enriched data
+        redizo_col = f'{prefix}_redizo'
+        izo_col = f'{prefix}_izo'
+        
+        # Zkontrolujeme, zda tento řádek patří vybrané škole
+        # Musíme zkontrolovat oba sloupce (redizo i izo)
+        mask_redizo = pd.Series(False, index=df.index)
+        mask_izo = pd.Series(False, index=df.index)
+        
+        if redizo_col in df.columns:
+            mask_redizo = df[redizo_col].astype(str).str.replace(r'\.0$', '', regex=True) == str(school_id)
+        if izo_col in df.columns:
+            mask_izo = df[izo_col].astype(str).str.replace(r'\.0$', '', regex=True) == str(school_id)
+            
+        mask = mask_redizo | mask_izo
+        subset = df[mask].copy()
+        
+        if not subset.empty:
+            subset['priorita'] = i
+            
+            # Základní sloupce
+            cols_to_keep = ['rok', 'kolo', 'c_m_procentni_skor', 'c_procentni_skor', 'm_procentni_skor', 'priorita']
+            
+            # Mapování specifických sloupců
+            # App Name -> Parquet Name
+            mapping = {
+                'nazev_skoly': [f'{prefix}_Plný název', f'{prefix}_nazev_skoly'],
+                'kraj': [f'{prefix}_Území', f'{prefix}_kraj'],
+                'misto': [f'{prefix}_Místo', f'{prefix}_misto'],
+                'nazev_oboru': [f'{prefix}_nazev_oboru', f'{prefix}_Název.1'], # Název.1 byl v Excelu
+                'kkov': [f'{prefix}_kkov'],
+                'forma': [f'{prefix}_forma', f'{prefix}_Forma'],
+                'delka': [f'{prefix}_Délka', f'{prefix}_delka'],
+                'jazyk': [f'{prefix}_Jazyk', f'{prefix}_jazyk'],
+                'cizi_jazyk': [f'{prefix}_Cizí jazyk', f'{prefix}_cizi_jazyk'],
+                'kapacita_skoly': [f'{prefix}_Kapacita', f'{prefix}_kapacita_skoly'],
+                'kapacita_oboru': [f'{prefix}_Kapacita oboru', f'{prefix}_kapacita_oboru'],
+                'prijat': [f'{prefix}_prijat'],
+                'zrizovatel_txt': [f'{prefix}_zrizovatel'] # Zde pozor, enriched data nemají text zřizovatele z excelu explicitně pojmenovaný, ale možná je v "Zřizovatel" z excelu
+            }
+            
+            for app_col, candidates in mapping.items():
+                found_col = None
+                for cand in candidates:
+                    if cand in subset.columns:
+                        found_col = cand
+                        break
+                
+                if found_col:
+                    subset[app_col] = subset[found_col]
+                    cols_to_keep.append(app_col)
+            
+            school_data.append(subset[cols_to_keep])
+    
+    if school_data:
+        result = pd.concat(school_data, ignore_index=True)
+        return result
+    return None
+
+@st.cache_data
+def get_city_detail_data(df, city_name, selected_years):
+    """Načte detailní data pro konkrétní město."""
+    if df is None or city_name is None:
+        return None
+    
+    if selected_years:
+        df = df[df['rok'].isin(selected_years)].copy()
+    
+    # Skóre a přijetí numeric
+    for col in ['c_m_procentni_skor', 'c_procentni_skor', 'm_procentni_skor']:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col].astype(str).str.replace(',', '.'), errors='coerce')
+            
+    for i in range(1, 6):
+        col = f'ss{i}_prijat'
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col].astype(str).replace({'True':'1', 'False':'0', 'None':'0'}), errors='coerce').fillna(0)
+
     city_schools = []
     
     for i in range(1, 6):
-        misto_col = f'ss{i}_misto'
-        redizo_col = f'ss{i}_redizo'
-        nazev_col = f'ss{i}_nazev_skoly'
-        prijat_col = f'ss{i}_prijat'
+        prefix = f'ss{i}'
+        misto_col = f'{prefix}_Místo'
+        if misto_col not in df.columns: misto_col = f'{prefix}_misto'
         
-        if misto_col not in df.columns:
-            continue
+        if misto_col not in df.columns: continue
         
-        # Filter by city
+        # Filtrujeme město
         city_df = df[df[misto_col] == city_name].copy()
         
         if not city_df.empty:
-            # Aggregate by school
-            school_stats = city_df.groupby(redizo_col).agg({
+            # Identifikátory a názvy
+            redizo_col = f'{prefix}_redizo'
+            izo_col = f'{prefix}_izo'
+            nazev_col = f'{prefix}_Plný název'
+            if nazev_col not in df.columns: nazev_col = f'{prefix}_nazev_skoly'
+            prijat_col = f'{prefix}_prijat'
+            
+            # Vytvoření unique ID
+            if redizo_col not in city_df.columns: city_df[redizo_col] = None
+            if izo_col not in city_df.columns: city_df[izo_col] = None
+            city_df['unique_id'] = city_df[redizo_col].fillna(city_df[izo_col]).fillna('unknown').astype(str)
+            
+            # Agregace za školy v tomto městě
+            stats = city_df.groupby('unique_id').agg({
                 'c_m_procentni_skor': 'mean',
                 prijat_col: 'sum',
                 nazev_col: 'first'
             }).reset_index()
             
-            counts = city_df.groupby(redizo_col).size().reset_index(name='prihlasek')
-            school_stats = school_stats.merge(counts, on=redizo_col)
+            counts = city_df.groupby('unique_id').size().reset_index(name='prihlasek')
+            stats = stats.merge(counts, on='unique_id')
             
-            school_stats.columns = ['redizo', 'skore', 'prijato', 'nazev', 'prihlasek']
-            city_schools.append(school_stats)
-    
+            # Rename
+            rename_map = {
+                'unique_id': 'redizo',
+                'c_m_procentni_skor': 'skore',
+                prijat_col: 'prijato',
+                nazev_col: 'nazev'
+            }
+            stats = stats.rename(columns=rename_map)
+            city_schools.append(stats)
+            
     if city_schools:
         all_schools = pd.concat(city_schools, ignore_index=True)
-        
-        # Final aggregation
         final_schools = all_schools.groupby('redizo').agg({
             'skore': 'mean',
             'prijato': 'sum',
@@ -412,12 +497,11 @@ def get_city_detail_data(df, city_name, selected_years):
         
         final_schools['uspesnost'] = (final_schools['prijato'] / final_schools['prihlasek'] * 100).round(1)
         final_schools = final_schools.sort_values('skore', ascending=False).reset_index(drop=True)
-        
         return final_schools
     
     return None
 
-# --- MOCK DATA ---
+# --- MOCK DATA (Zůstává pro případ chyby) ---
 def get_mock_data():
     df_schools = pd.DataFrame({
         'redizo': range(1, 11),
@@ -442,7 +526,6 @@ def home_page():
     with col2:
         st.markdown("### Vyberte typ dat k analýze")
         st.write("")
-        # OPRAVA: Přidej on_click callback
         st.button("🎓 Maturitní zkoušky", key="mat", on_click=go_to_page, args=('interest_selection', 'maturitni'))
         st.write("")
         st.button("📚 Přijímací zkoušky", key="prij", on_click=go_to_page, args=('interest_selection', 'prijimaci'))
@@ -471,7 +554,6 @@ def interest_selection_page():
             <p style="color: #64748b;">Žebříčky škol, úspěšnost přijetí a průměrná skóre.</p>
         </div>
         """, unsafe_allow_html=True)
-        # OPRAVA: Přidej on_click callback
         st.button("Prohlédnout školy", use_container_width=True, on_click=go_to_page, args=('data_view',), kwargs={'interest_type': 'schools'})
 
     with col2:
@@ -482,7 +564,6 @@ def interest_selection_page():
             <p style="color: #64748b;">Analýza výsledků podle měst a krajů.</p>
         </div>
         """, unsafe_allow_html=True)
-        # OPRAVA: Přidej on_click callback
         st.button("Prohlédnout lokality", use_container_width=True, on_click=go_to_page, args=('data_view',), kwargs={'interest_type': 'locations'})
 
     with col3:
@@ -493,17 +574,14 @@ def interest_selection_page():
             <p style="color: #64748b;">Celkové statistiky, vývoj v čase a trendy.</p>
         </div>
         """, unsafe_allow_html=True)
-        # OPRAVA: Přidej on_click callback
         st.button("Celkový přehled", use_container_width=True, on_click=go_to_page, args=('data_view',), kwargs={'interest_type': 'overview'})
     
     st.markdown("<br>", unsafe_allow_html=True)
     if st.session_state.exam_type != 'prihlasky':
         c1, c2 = st.columns(2)
         with c1:
-             # OPRAVA: Přidej on_click callback
              st.button("📝 Úlohy a řešení", use_container_width=True, on_click=go_to_page, args=('data_view',), kwargs={'interest_type': 'tasks'})
         with c2:
-             # OPRAVA: Přidej on_click callback
              st.button("🔮 Kalkulačka bodů", use_container_width=True, on_click=go_to_page, args=('quiz',), kwargs={'interest_type': 'calculator'})
 
 def data_view_page():
@@ -538,14 +616,12 @@ def data_view_page():
         if raw_df is not None:
             schools_df, cities_df, overview_df = process_filtered_data(raw_df, selected_years)
         else:
-            st.warning("Data nebyla nalezena, používám demo data.")
+            st.warning("Soubor 'Prihlasky_24_25_komplet_ENRICHED.parquet' nebyl nalezen. Ujistěte se, že je ve stejné složce.")
             schools_df, cities_df, overview_df = get_mock_data()
     else:
          schools_df, cities_df, overview_df = get_mock_data()
 
-        # Najdi tuto sekci v data_view_page() a nahraď ji:
-
-        # --- VIEW: SCHOOLS ---
+    # --- VIEW: SCHOOLS ---
     if st.session_state.interest_type == 'schools':
         with col_title: 
             st.title("🏫 Statistiky škol")
@@ -615,7 +691,7 @@ def data_view_page():
                         <div style="display: flex; gap: 20px; color: #64748b; font-size: 0.9rem; margin-bottom: 15px;">
                             <span>📍 {row['misto']}</span>
                             <span>🗺️ {row['kraj']}</span>
-                            <span>🆔 IZO: {row['redizo']}</span>
+                            <span>🆔 ID: {row['redizo']}</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; text-align: center; margin-bottom: 15px;">
                             <div>
@@ -637,7 +713,7 @@ def data_view_page():
                     
                     st.button(
                         "📊 Zobrazit detailní profil",
-                        key=f"detail_{row['redizo']}",
+                        key=f"detail_{row['redizo']}_{idx}",
                         use_container_width=True,
                         on_click=go_to_page,
                         args=('school_detail',),
@@ -818,20 +894,6 @@ def data_view_page():
                 )
                 st.plotly_chart(fig3, use_container_width=True)
                 
-                # Textové porovnání
-                if len(overview_df) > 1:
-                    latest_year = overview_df['rok'].max()
-                    latest_data = overview_df[overview_df['rok'] == latest_year].iloc[0]
-                    
-                    cj_score = latest_data['c_procentni_skor']
-                    m_score = latest_data['m_procentni_skor']
-                    diff = abs(cj_score - m_score)
-                    
-                    if cj_score > m_score:
-                        st.info(f"💡 V roce {int(latest_year)} měli studenti průměrně o **{diff:.1f} bodů** lepší výsledky v **českém jazyce** ({cj_score:.1f} b) než v matematice ({m_score:.1f} b).")
-                    else:
-                        st.info(f"💡 V roce {int(latest_year)} měli studenti průměrně o **{diff:.1f} bodů** lepší výsledky v **matematice** ({m_score:.1f} b) než v českém jazyce ({cj_score:.1f} b).")
-                
                 st.markdown('</div>', unsafe_allow_html=True)
                 
             # TOP & BOTTOM ŠKOLY
@@ -855,11 +917,9 @@ def data_view_page():
                         """, unsafe_allow_html=True)
                 
                 with col_interesting:
-                    # Nejkonkurencnější školy (nejvíce přihlášek na místo)
                     st.markdown("##### 🔥 5 nejkonkurenčnějších škol")
                     st.caption("Školy s nejvyšším poměrem přihlášek na přijaté studenty")
                     
-                    # Filtruj školy s alespoň 10 přihláškami a nějakými přijatými
                     valid_schools = schools_df[(schools_df['prihlasek'] >= 10) & (schools_df['prijato'] > 0)].copy()
                     valid_schools['konkurence'] = valid_schools['prihlasek'] / valid_schools['prijato']
                     most_competitive = valid_schools.nlargest(5, 'konkurence')
@@ -881,7 +941,6 @@ def data_view_page():
                 st.markdown('<div class="detail-section">', unsafe_allow_html=True)
                 st.subheader("📊 Distribuce průměrných skóre škol")
                 
-                # Filtruj školy s validním skóre (> 0)
                 valid_scores = schools_df[schools_df['skore'] > 0].copy()
                 
                 if len(valid_scores) > 0:
@@ -899,107 +958,12 @@ def data_view_page():
                         showlegend=False
                     )
                     st.plotly_chart(fig4, use_container_width=True)
-                    
-                    # Statistiky distribuce
-                    col_stat1, col_stat2, col_stat3, col_stat4 = st.columns(4)
-                    
-                    median_score = valid_scores['skore'].median()
-                    q1 = valid_scores['skore'].quantile(0.25)
-                    q3 = valid_scores['skore'].quantile(0.75)
-                    std_dev = valid_scores['skore'].std()
-                    
-                    col_stat1.metric("Medián skóre", f"{median_score:.1f} b")
-                    col_stat2.metric("1. kvartil (25%)", f"{q1:.1f} b")
-                    col_stat3.metric("3. kvartil (75%)", f"{q3:.1f} b")
-                    col_stat4.metric("Směrodatná odchylka", f"{std_dev:.1f} b")
-                    
-                    st.caption(f"ℹ️ Analýza zahrnuje {len(valid_scores)} škol s validními daty (vyloučeny školy s 0 body).")
-                else:
-                    st.warning("Nedostatek validních dat pro zobrazení distribuce.")
                 
                 st.markdown('</div>', unsafe_allow_html=True)
-                
-
-                
-                # MAPA - TOP MĚSTA
-                if cities_df is not None and len(cities_df) > 0:
-                    st.markdown('<div class="detail-section">', unsafe_allow_html=True)
-                    st.subheader("🗺️ TOP 10 měst podle průměrného skóre")
-                    
-                    top_cities = cities_df.head(10)
-                    
-                    fig5 = px.bar(
-                        top_cities,
-                        x='skore',
-                        y='misto',
-                        orientation='h',
-                        title="Která města mají nejlepší průměrné výsledky?",
-                        labels={'skore': 'Průměrné skóre', 'misto': 'Město'},
-                        color='skore',
-                        color_continuous_scale='Blues'
-                    )
-                    fig5.update_layout(
-                        template="plotly_white",
-                        height=500,
-                        yaxis={'categoryorder': 'total ascending'}
-                    )
-                    st.plotly_chart(fig5, use_container_width=True)
-                    
-                    st.markdown('</div>', unsafe_allow_html=True)
-                
-                # ZAJÍMAVÉ STATISTIKY
-                st.markdown('<div class="detail-section">', unsafe_allow_html=True)
-                st.subheader("💡 Zajímavá čísla")
-                
-                col_fact1, col_fact2, col_fact3 = st.columns(3)
-                
-                # Nejvíce škol v jednom městě
-                if cities_df is not None and len(cities_df) > 0:
-                    most_schools_city = cities_df.loc[cities_df['pocet_skol'].idxmax()]
-                    col_fact1.markdown(f"""
-                    <div style="background-color: #f0f9ff; padding: 20px; border-radius: 10px; text-align: center;">
-                        <div style="font-size: 2rem;">🏙️</div>
-                        <div style="font-size: 1.5rem; font-weight: bold; color: #0369a1;">{int(most_schools_city['pocet_skol'])}</div>
-                        <div style="color: #64748b;">škol má</div>
-                        <div style="font-weight: bold;">{most_schools_city['misto']}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                
-                # Největší škola (nejvíce přihlášek)
-                if schools_df is not None and len(schools_df) > 0:
-                    biggest_school = schools_df.loc[schools_df['prihlasek'].idxmax()]
-                    col_fact2.markdown(f"""
-                    <div style="background-color: #fef3c7; padding: 20px; border-radius: 10px; text-align: center;">
-                        <div style="font-size: 2rem;">🎓</div>
-                        <div style="font-size: 1.5rem; font-weight: bold; color: #d97706;">{int(biggest_school['prihlasek'])}</div>
-                        <div style="color: #64748b;">přihlášek dostala</div>
-                        <div style="font-weight: bold; font-size: 0.85rem;">{biggest_school['nazev'][:30]}...</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                
-                # Průměrná úspěšnost napříč všemi školami
-                if schools_df is not None and len(schools_df) > 0:
-                    avg_success_rate = (schools_df['prijato'].sum() / schools_df['prihlasek'].sum() * 100)
-                    col_fact3.markdown(f"""
-                    <div style="background-color: #f0fdf4; padding: 20px; border-radius: 10px; text-align: center;">
-                        <div style="font-size: 2rem;">✅</div>
-                        <div style="font-size: 1.5rem; font-weight: bold; color: #16a34a;">{avg_success_rate:.1f}%</div>
-                        <div style="color: #64748b;">průměrná úspěšnost</div>
-                        <div style="font-weight: bold;">přijetí celkem</div>
-                    </div>
-                    """, unsafe_allow_html=True)
-                
-                st.markdown('</div>', unsafe_allow_html=True)
-                
-            else:
-                st.warning("Pro zvolené roky nejsou data.")
-        else:
-            st.info("Data nejsou dostupná.")
 
 def school_detail_page():
     """Detailní stránka školy s kompletními statistikami"""
     
-    # Sidebar Filters (stejné jako v data_view)
     with st.sidebar:
         st.header("⚙️ Filtry")
         st.markdown("---")
@@ -1013,18 +977,15 @@ def school_detail_page():
         )
         
         st.info("💡 Výběr roku automaticky přepočítá statistiky.")
-        
         st.markdown("---")
         if st.button("🧹 Vymazat cache"):
             st.cache_data.clear()
             st.rerun()
     
-    # Navigation
     col_back, col_title = st.columns([1, 5])
     with col_back:
         st.button("← Zpět na seznam", on_click=go_back)
     
-    # Load data
     raw_df = load_prihlasky_data()
     school_id = st.session_state.selected_school_id
     
@@ -1038,46 +999,36 @@ def school_detail_page():
         st.error("Pro tuto školu nejsou k dispozici data")
         return
     
-    # Header s názvem školy
+    # Header
     with col_title:
         school_name = school_detail['nazev_skoly'].mode()[0] if 'nazev_skoly' in school_detail.columns else f"Škola {school_id}"
         st.title(f"🏫 {school_name}")
     
-    # INFORMACE O DATECH
+    # INFO O DATECH
     years_text = ", ".join(map(str, sorted(selected_years)))
-    if len(selected_years) > 1:
-        st.info(f"📊 Zobrazená data jsou agregována za roky: **{years_text}**. Pro zobrazení dat jen za konkrétní rok změňte filtr v bočním menu.")
-    else:
-        st.info(f"📊 Zobrazená data jsou za rok: **{years_text}**. Pro přidání dalších let změňte filtr v bočním menu.")
+    st.info(f"📊 Zobrazená data jsou za roky: **{years_text}**.")
     
     # ZÁKLADNÍ INFO
     st.markdown('<div class="detail-section">', unsafe_allow_html=True)
     st.subheader("📋 Základní informace")
     
     info_cols = st.columns(4)
-    
     if 'kraj' in school_detail.columns:
         kraj = school_detail['kraj'].mode()[0] if len(school_detail['kraj'].mode()) > 0 else "N/A"
         info_cols[0].metric("Kraj", kraj)
-    
     if 'misto' in school_detail.columns:
         misto = school_detail['misto'].mode()[0] if len(school_detail['misto'].mode()) > 0 else "N/A"
         info_cols[1].metric("Město", misto)
-    
     if 'zrizovatel_txt' in school_detail.columns:
         zrizovatel = school_detail['zrizovatel_txt'].mode()[0] if len(school_detail['zrizovatel_txt'].mode()) > 0 else "N/A"
         info_cols[2].metric("Zřizovatel", zrizovatel)
-    
-    info_cols[3].metric("RED IZO", school_id)
-    
+    info_cols[3].metric("ID (IZO/RED)", school_id)
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # STATISTIKY PO LETECH
     # STATISTIKY PO LETECH
     st.markdown('<div class="detail-section">', unsafe_allow_html=True)
     st.subheader("📊 Statistiky podle roku")
 
-    # Zajisti že prijat je numeric
     if 'prijat' in school_detail.columns:
         school_detail['prijat'] = pd.to_numeric(school_detail['prijat'], errors='coerce').fillna(0)
 
@@ -1089,71 +1040,40 @@ def school_detail_page():
     yearly_counts = school_detail.groupby('rok').size().reset_index(name='prihlasek')
     yearly_stats = yearly_stats.merge(yearly_counts, on='rok')
 
-    # Bezpečné dělení
     yearly_stats['uspesnost'] = yearly_stats.apply(
         lambda row: (row['prijat'] / row['prihlasek'] * 100) if row['prihlasek'] > 0 else 0, 
         axis=1
     ).round(1)
 
-    year_cols = st.columns(len(yearly_stats))
-    for idx, (_, row) in enumerate(yearly_stats.iterrows()):
-        with year_cols[idx]:
-            st.markdown(f"### {int(row['rok'])}")
-            st.metric("Průměrné skóre", f"{row['c_m_procentni_skor']:.1f}")
-            st.metric("Přihlášek", int(row['prihlasek']))
-            st.metric("Přijato", int(row['prijat']))
-            st.metric("Úspěšnost", f"{row['uspesnost']:.1f}%")
+    year_cols = st.columns(len(yearly_stats) if len(yearly_stats) > 0 else 1)
+    if not yearly_stats.empty:
+        for idx, (_, row) in enumerate(yearly_stats.iterrows()):
+            with year_cols[idx]:
+                st.markdown(f"### {int(row['rok'])}")
+                st.metric("Průměrné skóre", f"{row['c_m_procentni_skor']:.1f}")
+                st.metric("Přihlášek", int(row['prihlasek']))
+                st.metric("Přijato", int(row['prijat']))
+                st.metric("Úspěšnost", f"{row['uspesnost']:.1f}%")
+    else:
+        st.write("Žádná data pro statistiku po letech.")
 
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # ROZLOŽENÍ PRIORIT
-    st.markdown('<div class="detail-section">', unsafe_allow_html=True)
-    st.subheader("🎯 Rozložení podle priority přihlášky")
-    
-    priority_stats = school_detail.groupby('priorita').size().reset_index(name='pocet')
-    priority_stats = priority_stats.sort_values('priorita')
-    
-    fig_priority = px.bar(
-        priority_stats,
-        x='priorita',
-        y='pocet',
-        title="Kolik uchazečů si školu zapsalo jako 1., 2., 3., atd. volbu",
-        labels={'priorita': 'Priorita (pořadí volby)', 'pocet': 'Počet uchazečů'},
-        color='pocet',
-        color_continuous_scale='Blues'
-    )
-    fig_priority.update_layout(height=400)
-    st.plotly_chart(fig_priority, use_container_width=True)
-    
-    # Tabulka s procentuálním rozložením
-    priority_stats['procento'] = (priority_stats['pocet'] / priority_stats['pocet'].sum() * 100).round(1)
-    
-    st.markdown("#### Detailní rozložení:")
-    for _, row in priority_stats.iterrows():
-        st.markdown(f"**{int(row['priorita'])}. volba**: {int(row['pocet'])} uchazečů ({row['procento']}%)")
-    
-    st.markdown('</div>', unsafe_allow_html=True)
-    
-   # OBORY
+    # OBORY
     if 'nazev_oboru' in school_detail.columns:
         st.markdown('<div class="detail-section">', unsafe_allow_html=True)
         st.subheader("📚 Nabízené obory a porovnání let")
         
-        # Získáme seznam unikátních oborů
-        # Seřadíme podle počtu přihlášek celkem
         obory_counts = school_detail['nazev_oboru'].value_counts().reset_index()
         obory_counts.columns = ['Obor', 'Počet']
         
         for _, row_obor in obory_counts.iterrows():
             nazev_oboru = row_obor['Obor']
-            
-            # Vyfiltrujeme data JEN pro tento obor
             obor_data = school_detail[school_detail['nazev_oboru'] == nazev_oboru].copy()
             
-            # --- 1. ZÁHLAVÍ OBORU ---
             st.markdown(f"#### 🎓 {nazev_oboru}")
             
-            # Statická data (bereme nejčastější hodnotu, předpokládáme, že se mezi roky nemění)
+            # Statická data
             col1, col2, col3, col4 = st.columns(4)
             with col1:
                 if 'delka' in obor_data.columns:
@@ -1169,111 +1089,75 @@ def school_detail_page():
                     st.caption(f"🌍 Jazyk: {val}")
             with col4:
                 if 'kapacita_oboru' in obor_data.columns:
-                    # Kapacita může být v každém roce jiná, vezmeme průměr nebo max
                     kap = pd.to_numeric(obor_data['kapacita_oboru'], errors='coerce').max()
                     st.caption(f"👥 Kapacita: {int(kap) if pd.notna(kap) else '-'}")
 
-            # --- 2. VÝPOČET STATISTIK PO LETECH ---
-            # Zajistíme numeric
+            # Výpočet po letech pro obor
             if 'prijat' in obor_data.columns:
                 obor_data['prijat'] = pd.to_numeric(obor_data['prijat'], errors='coerce').fillna(0)
             
-            # Seskupení podle roku
             obor_yearly = obor_data.groupby('rok').agg({
                 'c_m_procentni_skor': 'mean',
                 'prijat': 'sum'
             }).reset_index()
             
-            # Počty přihlášek
             counts = obor_data.groupby('rok').size().reset_index(name='prihlasek')
             obor_yearly = obor_yearly.merge(counts, on='rok')
-            
-            # Výpočet úspěšnosti
             obor_yearly['uspesnost'] = (obor_yearly['prijat'] / obor_yearly['prihlasek'] * 100).round(1)
-            obor_yearly = obor_yearly.sort_values('rok') # Seřadit 2024 -> 2025
+            obor_yearly = obor_yearly.sort_values('rok')
 
-            # --- 3. ZOBRAZENÍ POROVNÁNÍ (Tabulka / Sloupce) ---
             st.markdown("###### 📅 Porovnání ročníků:")
-            
-            # Vytvoříme sloupce dynamicky podle počtu let
-            cols = st.columns(len(obor_yearly))
-            
-            for idx, (_, row_year) in enumerate(obor_yearly.iterrows()):
-                rok = int(row_year['rok'])
-                prihlasek = int(row_year['prihlasek'])
-                prijato = int(row_year['prijat'])
-                uspesnost = row_year['uspesnost']
-                skore = row_year['c_m_procentni_skor']
-                
-                with cols[idx]:
-                    st.markdown(
-                        f"""
+            if not obor_yearly.empty:
+                cols = st.columns(len(obor_yearly))
+                for idx, (_, row_year) in enumerate(obor_yearly.iterrows()):
+                    with cols[idx]:
+                        st.markdown(f"""
                         <div style="background-color: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; text-align: center;">
-                            <div style="font-weight: bold; color: #3b82f6; margin-bottom: 5px;">Rok {rok}</div>
-                            <div style="font-size: 0.9rem;">📝 Přihlášek: <b>{prihlasek}</b></div>
-                            <div style="font-size: 0.9rem;">✅ Přijato: <b>{prijato}</b></div>
-                            <div style="font-size: 0.9rem; margin-top: 5px; color: {'green' if uspesnost > 20 else '#d97706'};">
-                                📊 Úspěšnost: <b>{uspesnost:.1f} %</b>
+                            <div style="font-weight: bold; color: #3b82f6; margin-bottom: 5px;">Rok {int(row_year['rok'])}</div>
+                            <div style="font-size: 0.9rem;">📝 Přihlášek: <b>{int(row_year['prihlasek'])}</b></div>
+                            <div style="font-size: 0.9rem;">✅ Přijato: <b>{int(row_year['prijat'])}</b></div>
+                            <div style="font-size: 0.9rem; margin-top: 5px; color: {'green' if row_year['uspesnost'] > 20 else '#d97706'};">
+                                📊 Úspěšnost: <b>{row_year['uspesnost']:.1f} %</b>
                             </div>
                             <div style="font-size: 0.8rem; color: #64748b; margin-top: 5px;">
-                                Ø Skóre: {skore:.1f} b
+                                Ø Skóre: {row_year['c_m_procentni_skor']:.1f} b
                             </div>
                         </div>
-                        """, 
-                        unsafe_allow_html=True
-                    )
-
+                        """, unsafe_allow_html=True)
             st.markdown("---")
-        
         st.markdown('</div>', unsafe_allow_html=True)
-    
-# KAPACITY
+
+    # KAPACITY
     if 'kapacita_skoly' in school_detail.columns or 'kapacita_oboru' in school_detail.columns:
         st.markdown('<div class="detail-section">', unsafe_allow_html=True)
         st.subheader("👥 Kapacity a přijatí")
         
-        # Změna na 3 sloupce, aby se vešel nový údaj
         cap_cols = st.columns(3)
-        
-        # 1. Celková kapacita školy (budova - z rejstříku)
         if 'kapacita_skoly' in school_detail.columns:
             kapacity = pd.to_numeric(school_detail['kapacita_skoly'], errors='coerce').dropna()
             if not kapacity.empty:
-                kapacita_skoly = int(kapacity.max())
-                cap_cols[0].metric("Celková kapacita školy", kapacita_skoly, help="Oficiální kapacita školy z rejstříku.")
+                cap_cols[0].metric("Celková kapacita školy", int(kapacity.max()))
         
-        # 2. Součet kapacit vypsaných oborů (z rejstříku)
         if 'kapacita_oboru' in school_detail.columns:
-            # Identifikace unikátních oborů
-            cols_id = ['nazev_oboru']
-            if 'kkov' in school_detail.columns:
-                cols_id.append('kkov')
-            
-            # Přidáme kapacitu do klíče pro deduplikaci
-            cols_dedup = cols_id + ['kapacita_oboru']
-            
-            # Získáme unikátní řádky oborů
+            # Unikátní součet kapacit
+            cols_dedup = ['nazev_oboru', 'kkov', 'kapacita_oboru']
+            # Filtrujeme jen existující sloupce
+            cols_dedup = [c for c in cols_dedup if c in school_detail.columns]
             unique_obory = school_detail[cols_dedup].drop_duplicates()
-            
-            # Sečteme kapacity
             suma_kapacit = pd.to_numeric(unique_obory['kapacita_oboru'], errors='coerce').sum()
-            
             if suma_kapacit > 0:
-                cap_cols[1].metric("Součet kapacit oborů", int(suma_kapacit), help="Součet kapacit všech nabízených oborů v rejstříku.")
+                cap_cols[1].metric("Součet kapacit oborů", int(suma_kapacit))
 
-        # 3. Počet přijatých studentů (NOVÉ - z dat přihlášek)
         if 'prijat' in school_detail.columns:
-            # Sečteme 1 za každého přijatého (pozor, závisí na vybraných letech ve filtru)
             pocet_prijatych = school_detail['prijat'].sum()
-            cap_cols[2].metric("Počet přijatých (z dat)", int(pocet_prijatych), help="Kolik uchazečů bylo přijato podle vybraných let.")
+            cap_cols[2].metric("Počet přijatých (z dat)", int(pocet_prijatych))
         
         st.markdown('</div>', unsafe_allow_html=True)
-    
-    # TREND SKÓRE
+
+    # TREND
     if len(yearly_stats) > 1:
         st.markdown('<div class="detail-section">', unsafe_allow_html=True)
         st.subheader("📈 Vývoj průměrného skóre")
-        
         fig_trend = go.Figure()
         fig_trend.add_trace(go.Scatter(
             x=yearly_stats['rok'],
@@ -1283,25 +1167,15 @@ def school_detail_page():
             line=dict(color='#3b82f6', width=3),
             marker=dict(size=10)
         ))
-        fig_trend.update_layout(
-            xaxis_title="Rok",
-            yaxis_title="Skóre",
-            template="plotly_white",
-            height=400
-        )
+        fig_trend.update_layout(xaxis_title="Rok", yaxis_title="Skóre", template="plotly_white", height=400)
         st.plotly_chart(fig_trend, use_container_width=True)
-        
         st.markdown('</div>', unsafe_allow_html=True)
 
 
 def city_detail_page():
     """Detailní stránka města"""
-    
-    # Sidebar Filters
     with st.sidebar:
         st.header("⚙️ Filtry")
-        st.markdown("---")
-        
         available_years = [2025, 2024]
         selected_years = st.multiselect(
             "📅 Vyberte rok(y):",
@@ -1309,20 +1183,15 @@ def city_detail_page():
             default=[2025, 2024],
             key="city_detail_year_filter"
         )
-        
         st.info("💡 Výběr roku automaticky přepočítá statistiky.")
-        
-        st.markdown("---")
         if st.button("🧹 Vymazat cache"):
             st.cache_data.clear()
             st.rerun()
     
-    # Navigation
     col_back, col_title = st.columns([1, 5])
     with col_back:
         st.button("← Zpět na seznam", on_click=go_back)
     
-    # Load data
     raw_df = load_prihlasky_data()
     city_name = st.session_state.selected_city
     
@@ -1336,41 +1205,29 @@ def city_detail_page():
         st.error("Pro toto město nejsou k dispozici data")
         return
     
-    # Header
     with col_title:
         st.title(f"📍 {city_name}")
     
-    # INFORMACE O DATECH
     years_text = ", ".join(map(str, sorted(selected_years)))
-    if len(selected_years) > 1:
-        st.info(f"📊 Zobrazená data jsou agregována za roky: **{years_text}**. Pro zobrazení dat jen za konkrétní rok změňte filtr v bočním menu.")
-    else:
-        st.info(f"📊 Zobrazená data jsou za rok: **{years_text}**. Pro přidání dalších let změňte filtr v bočním menu.")
+    st.info(f"📊 Zobrazená data jsou za roky: **{years_text}**.")
     
-    # ZÁKLADNÍ STATISTIKY
     st.markdown('<div class="detail-section">', unsafe_allow_html=True)
     st.subheader("📊 Přehled města")
-    
     col1, col2, col3, col4 = st.columns(4)
-    
     col1.metric("Počet škol", len(city_schools))
     col2.metric("Celkem přihlášek", int(city_schools['prihlasek'].sum()))
     col3.metric("Celkem přijato", int(city_schools['prijato'].sum()))
-    
     avg_success = (city_schools['prijato'].sum() / city_schools['prihlasek'].sum() * 100).round(1)
     col4.metric("Průměrná úspěšnost", f"{avg_success}%")
-    
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # TOP 5 ŠKOL DLE SKÓRE
+    # TOP ŠKOLY
     st.markdown('<div class="detail-section">', unsafe_allow_html=True)
     st.subheader("🏆 TOP 5 škol podle průměrného skóre")
-    
     top_5_score = city_schools.head(5)
     
     for idx, row in top_5_score.iterrows():
         col1, col2 = st.columns([3, 1])
-        
         with col1:
             st.markdown(f"""
             <div style="background-color: #f8fafc; padding: 1rem; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 0.5rem;">
@@ -1388,75 +1245,22 @@ def city_detail_page():
                 </div>
             </div>
             """, unsafe_allow_html=True)
-        
         with col2:
-            st.button(
-                "🔍 Detail", 
-                key=f"school_detail_{row['redizo']}", 
-                use_container_width=True,
-                on_click=go_to_page,
-                args=('school_detail',),
-                kwargs={'school_id': row['redizo']}
-            )
-    
+            st.button("🔍 Detail", key=f"city_school_det_{row['redizo']}_{idx}", use_container_width=True, on_click=go_to_page, args=('school_detail',), kwargs={'school_id': row['redizo']})
     st.markdown('</div>', unsafe_allow_html=True)
     
-    # TOP 5 ŠKOL DLE ÚSPĚŠNOSTI
+    # GRAF
     st.markdown('<div class="detail-section">', unsafe_allow_html=True)
-    st.subheader("✨ TOP 5 škol podle úspěšnosti přijetí")
-    
-    top_5_success = city_schools.sort_values('uspesnost', ascending=False).head(5)
-    
-    for idx, row in top_5_success.iterrows():
-        col1, col2 = st.columns([3, 1])
-        
-        with col1:
-            st.markdown(f"""
-            <div style="background-color: #f0fdf4; padding: 1rem; border-radius: 8px; border: 1px solid #bbf7d0; margin-bottom: 0.5rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <h4 style="margin:0; color:#1e293b;">{row['nazev']}</h4>
-                        <div style="color:#64748b; font-size:0.9rem; margin-top:5px;">
-                            📝 {int(row['prihlasek'])} přihlášek • ✅ {int(row['prijato'])} přijato • {row['skore']:.1f} bodů průměr
-                        </div>
-                    </div>
-                    <div style="text-align:right;">
-                        <div style="font-size:1.5rem; font-weight:bold; color:#10b981;">{row['uspesnost']:.1f}%</div>
-                        <div style="font-size:0.8rem; color:#64748b;">úspěšnost</div>
-                    </div>
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-        
-        with col2:
-            st.button(
-                "🔍 Detail", 
-                key=f"school_success_{row['redizo']}", 
-                use_container_width=True,
-                on_click=go_to_page,
-                args=('school_detail',),
-                kwargs={'school_id': row['redizo']}
-            )
-    
-    st.markdown('</div>', unsafe_allow_html=True)
-    
-    # VŠECHNY ŠKOLY - GRAF
-    st.markdown('<div class="detail-section">', unsafe_allow_html=True)
-    st.subheader("📈 Porovnání všech škol")
-    
+    st.subheader("📈 Porovnání všech škol ve městě")
     fig = px.scatter(
-        city_schools,
-        x='prihlasek',
-        y='skore',
-        size='prijato',
-        hover_data=['nazev', 'uspesnost'],
-        title=f"Vztah mezi počtem přihlášek a průměrným skóre (velikost = počet přijatých)",
+        city_schools, x='prihlasek', y='skore', size='prijato', hover_data=['nazev', 'uspesnost'],
+        title="Vztah mezi počtem přihlášek a skóre (velikost = počet přijatých)",
         labels={'prihlasek': 'Počet přihlášek', 'skore': 'Průměrné skóre'}
     )
     fig.update_layout(height=500)
     st.plotly_chart(fig, use_container_width=True)
-    
     st.markdown('</div>', unsafe_allow_html=True)
+
 def quiz_page():
     st.button("← Zpět", on_click=go_back)
     st.title("🔮 Kalkulačka")
