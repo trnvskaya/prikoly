@@ -138,7 +138,7 @@ def go_back():
 def load_prihlasky_data():
     """Načte surová data z Parquetu."""
     try:
-        df = pd.read_parquet('NEW DATA PARQUET/Prihlasky_24_25_komplet_FINAL.parquet')
+        df = pd.read_parquet('Prihlasky_24_25_ENRICHED.parquet')
         return df
     except FileNotFoundError:
         return None
