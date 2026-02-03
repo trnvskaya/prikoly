@@ -34,9 +34,9 @@ PDF ZADANI/KLICE
 `maturity_20_25_zadani` - zadani a klice maturit pro roky 2020-2025
 
 
-jpz_prihlasky_full - spojena polozkova data o prihlaskach na jpz 24-25
-jpz_prihlasky_agregovana_full - spojuje agregovana data o prihlaskach na jpz pro roky 24-25
-jpz_vysledky_agregovana_full - spojuje agregovana data o vysledcich jpz pro roky 2020-2025
+- `jpz_prihlasky_full` - spojena polozkova data o prihlaskach na jpz 24-25
+- `jpz_prihlasky_agregovana_full` - spojuje agregovana data o prihlaskach na jpz pro roky 24-25
+- `jpz_vysledky_agregovana_full` - spojuje agregovana data o vysledcich jpz pro roky 2020-2025
 
 ---
 
