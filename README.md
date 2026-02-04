@@ -42,6 +42,6 @@ PDF ZADANI/KLICE
 
 
 ## // TODO
-- spojit polozkova jpz pro roky 2020-2025 (`jpz_20_25`)
+- ~~spojit polozkova jpz pro roky 2020-2025 (`jpz_20_25`)~~
 - spojit polozkove maturity pro roky 2020-2025 (`maturity_20_25`)
 - spojit agregovane maturity pro roky 2020-2025 (`agregovana_maturiy`)
