@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Průzkumník škol | Data Školství</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased">
+
+    <nav class="border-b border-slate-800 bg-slate-950/50 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-xl font-bold bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
+                📊 Data Školství
+            </div>
+            <div class="space-x-6 text-sm font-medium text-slate-400">
+                <a href="index.html" class="hover:text-indigo-400 transition-colors">Hlavní panel</a>
+                <a href="skoly.html" class="text-white hover:text-indigo-400 transition-colors">Průzkumník škol</a>
+                <a href="trendy.html" class="hover:text-indigo-400 transition-colors">Národní trendy</a>
+                <a href="ai_experiment.html" class="hover:text-indigo-400 transition-colors">AI Experiment</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 pt-10 pb-12 flex flex-col md:flex-row gap-8">
+        
+        <aside class="w-full md:w-1/4 bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit sticky top-24 shadow-xl">
+            <h2 class="text-lg font-bold text-white mb-4">Vyhledat školu</h2>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-slate-400 mb-2">1. Vyberte kraj:</label>
+                <select id="vyber-kraj" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white outline-none focus:border-indigo-500 transition-colors">
+                    <option value="">Načítám kraje...</option>
+                </select>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-slate-400 mb-2">2. Zvolte školu:</label>
+                <select id="vyber-redizo" disabled class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-slate-500 outline-none focus:border-indigo-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <option value="">Nejprve vyberte kraj</option>
+                </select>
+            </div>
+            
+            <div id="info-skola" class="text-sm text-slate-400 hidden mt-4 pt-4 border-t border-slate-800 space-y-2">
+                <p>📍 <span id="info-adresa" class="text-slate-200"></span></p>
+                <p>🎓 Zřizovatel: <span id="info-zrizovatel" class="text-slate-200"></span></p>
+                <p>🆔 REDIZO: <span id="info-redizo-val" class="text-slate-200"></span></p>
+            </div>
+        </aside>
+
+        <section class="w-full md:w-3/4 space-y-6">
+            
+            <div id="uvitaci-hlaska" class="flex items-center justify-center h-64 border-2 border-dashed border-slate-800 rounded-2xl text-slate-500 text-lg">
+                👈 Vyberte kraj a školu pro zobrazení kompletní analýzy.
+            </div>
+
+            <div id="dashboard-kontejner" style="display: none;" class="space-y-6">
+                
+                <div class="mb-2">
+                    <h1 class="text-3xl font-bold text-white" id="nazev-vybrane-skoly">Název školy</h1>
+                    <p class="text-slate-400">Komplexní datový profil instituce</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg overflow-hidden">
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider truncate">Průměrný Index</p>
+                        <p class="text-2xl font-bold text-amber-400 truncate" id="kpi-index">-</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg overflow-hidden">
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider truncate">Kapacita 2025 (vše)</p>
+                        <p class="text-2xl font-bold text-indigo-400 truncate" id="kpi-kapacita">-</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg overflow-hidden">
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider truncate">Maturitní úspěšnost</p>
+                        <p class="text-2xl font-bold text-emerald-400 truncate" id="kpi-maturita">-%</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg overflow-hidden">
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider truncate">Hlásí se 2025</p>
+                        <p class="text-2xl font-bold text-cyan-400 truncate" id="kpi-prihlasky">-</p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-300 mb-4 text-center uppercase tracking-tight">Zájem a Převis Poptávky</h3>
+                            <div id="graf-zajem" style="width: 100%; height: 350px;"></div>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-300 mb-4 text-center uppercase tracking-tight">Úspěšnost u státní maturity (%)</h3>
+                            <div id="graf-maturity" style="width: 100%; height: 350px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                    <h3 class="text-sm font-semibold text-slate-300 mb-6 text-center uppercase tracking-tight">Bodová hranice pro přijetí (Minimum Bodů)</h3>
+                    <div id="graf-body" style="width: 100%; height: 400px;"></div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const grafZajem = echarts.init(document.getElementById('graf-zajem'), 'dark');
+        const grafMaturity = echarts.init(document.getElementById('graf-maturity'), 'dark');
+        const grafBody = echarts.init(document.getElementById('graf-body'), 'dark');
+        const darkTheme = { backgroundColor: 'transparent' };
+
+        async function nactiKraje() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/api/seznam_kraju');
+                const kraje = await response.json();
+                document.getElementById('vyber-kraj').innerHTML = '<option value="">-- Vyberte kraj --</option>' + kraje.map(k => `<option value="${k}">${k}</option>`).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        async function nactiSkolyProKraj(kraj) {
+            const roletkaSkola = document.getElementById('vyber-redizo');
+            if (!kraj) { roletkaSkola.disabled = true; return; }
+            try {
+                roletkaSkola.disabled = false;
+                roletkaSkola.innerHTML = '<option value="">Načítám školy...</option>';
+                const response = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(kraj)}`);
+                const skoly = await response.json();
+                roletkaSkola.innerHTML = '<option value="">-- Vyberte školu --</option>' + skoly.map(s => `<option value="${s.REDIZO}">${s['NAZEV SKOLY']}</option>`).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        async function nactiProfilSkoly(redizo, nazevSkoly) {
+            if (!redizo) return;
+            document.getElementById('uvitaci-hlaska').style.display = 'none';
+            document.getElementById('dashboard-kontejner').style.display = 'block';
+            document.getElementById('nazev-vybrane-skoly').innerText = nazevSkoly;
+
+            grafZajem.resize(); grafMaturity.resize(); grafBody.resize();
+
+            try {
+                const response = await fetch(`http://127.0.0.1:8000/api/skola/detail/${redizo}`);
+                const data = await response.json();
+
+                if(data.zajem.length > 0) {
+                    const info = data.zajem[0];
+                    document.getElementById('info-skola').classList.remove('hidden');
+                    document.getElementById('info-adresa').innerText = `${info.OBEC}, ${info.ULICE}`;
+                    document.getElementById('info-zrizovatel').innerText = info.ZRIZOVATEL;
+                    document.getElementById('info-redizo-val').innerText = info.REDIZO;
+                    
+                    const data2025 = data.zajem.filter(d => d.ROK === 2025);
+                    const totalKapacita = data2025.reduce((sum, d) => sum + (parseInt(d.KAPACITA) || 0), 0);
+                    const totalPrihlasky = data2025.reduce((sum, d) => sum + (parseInt(d['PRIHLASKY CELKEM']) || 0), 0);
+                    
+                    document.getElementById('kpi-kapacita').innerText = totalKapacita || "-";
+                    document.getElementById('kpi-prihlasky').innerText = totalPrihlasky || "-";
+                    
+                    let avgIndex = data.zajem.reduce((acc, curr) => acc + (parseFloat(curr['INDEX POPTAVKY']) || 0), 0) / data.zajem.length;
+                    document.getElementById('kpi-index').innerText = avgIndex.toFixed(2) + "x";
+                }
+
+                // --- GRAF ZÁJEM ---
+                const mapaOboru = {};
+                
+                const dataProGraf = data.zajem.map(d => {
+                    let nazev = d['ZAMERENI OBORU'] || d['OBOR'] || "Obor";
+                    let forma = d['FORMA VZDELAVANI'];
+                    if (forma && forma !== "") {
+                        nazev = `${nazev} (${forma})`; // Přidá "(den)" nebo "(dal)" atd.
+                    }
+                    
+                    let rok = String(d['ROK']);
+                    let kap = d['KAPACITA'];
+                    let pri = d['PRIHLASKY CELKEM'];
+                    let idx = parseFloat(d['INDEX POPTAVKY'] || 0).toFixed(1);
+                    
+                    let unikatniKlic = `${rok}-${kap}-${pri}`;
+                    mapaOboru[unikatniKlic] = nazev; 
+
+                    return { rok: rok, kapacita: kap, prihlasky: pri, index: idx };
+                });
+
+                const osyX = dataProGraf.map(d => d.rok);
+
+                grafZajem.setOption({
+                    ...darkTheme,
+                    tooltip: { 
+                        trigger: 'axis', 
+                        axisPointer: { type: 'cross' },
+                        formatter: function(params) {
+                            let aktRok = params[0].axisValue; 
+                            let aktKap = 0;
+                            let aktPri = 0;
+                            
+                            params.forEach(p => {
+                                if(p.seriesName === 'Kapacita') aktKap = p.value;
+                                if(p.seriesName === 'Přihlášky') aktPri = p.value;
+                            });
+
+                            let hledanyKlic = `${aktRok}-${aktKap}-${aktPri}`;
+                            let nalezenyObor = mapaOboru[hledanyKlic] || "Neznámý obor";
+
+                            let res = `<div style="border-bottom:2px solid #e2e8f0; padding-bottom:6px; margin-bottom:6px; font-size:15px; font-weight:bold; color:#000;">
+                                        ${aktRok} - ${nalezenyObor}
+                                       </div>`;
+                            
+                            params.forEach(p => {
+                                res += `<div style="display:flex; justify-content:space-between; gap:24px; color:#334155; font-size:13px;">
+                                            <span>${p.marker} ${p.seriesName}:</span>
+                                            <span style="font-weight:bold; color:#000;">${p.value}</span>
+                                        </div>`;
+                            });
+                            return res;
+                        }
+                    },
+                    legend: { data: ['Kapacita', 'Přihlášky', 'Index poptávky'], bottom: 0, textStyle: { color: '#94a3b8' } },
+                    grid: { left: '3%', right: '3%', bottom: '15%', top: '10%', containLabel: true },
+                    xAxis: { type: 'category', data: osyX, axisLabel: { color: '#64748b' } },
+                    yAxis: [
+                        { type: 'value', splitLine: { lineStyle: { color: '#1e293b' } } },
+                        { type: 'value', name: 'Index', position: 'right', splitLine: { show: false } }
+                    ],
+                    series: [
+                        { name: 'Kapacita', type: 'bar', data: dataProGraf.map(d => d.kapacita), itemStyle: { color: '#6366f1', borderRadius: [4,4,0,0] } },
+                        { name: 'Přihlášky', type: 'bar', data: dataProGraf.map(d => d.prihlasky), itemStyle: { color: '#06b6d4', borderRadius: [4,4,0,0] } },
+                        { name: 'Index poptávky', type: 'line', yAxisIndex: 1, data: dataProGraf.map(d => d.index), itemStyle: { color: '#fbbf24' }, symbolSize: 8, lineStyle: { width: 3 } }
+                    ]
+                });
+
+                // --- GRAF MATURITY ---
+                let mData = data.maturity.filter(d => d.termin === 'jaro' || d.termin === 'komplet').sort((a,b) => a.rok - b.rok);
+                if(mData.length > 0) {
+                    let lastVal = parseFloat(mData[mData.length-1].spolecna_cast_mz_celkem_podil_uspesnych_pct);
+                    document.getElementById('kpi-maturita').innerText = lastVal.toFixed(1) + "%";
+                }
+                grafMaturity.setOption({
+                    ...darkTheme,
+                    tooltip: { trigger: 'axis' },
+                    grid: { left: '3%', right: '5%', bottom: '15%', top: '10%', containLabel: true },
+                    xAxis: { type: 'category', data: mData.map(d => d.rok), axisLabel: { color: '#64748b' } },
+                    yAxis: { type: 'value', max: 100, splitLine: { lineStyle: { color: '#1e293b' } } },
+                    series: [{ name: 'Úspěšnost', type: 'line', smooth: true, data: mData.map(d => d.spolecna_cast_mz_celkem_podil_uspesnych_pct), itemStyle: { color: '#10b981' }, areaStyle: { color: 'rgba(16, 185, 129, 0.1)' } }]
+                });
+
+                // --- GRAF BODY (JPZ) ---
+                let pData = data.prijimacky.filter(d => 
+                    d['CJ - min - prijati'] !== "" && 
+                    d['CJ - min - prijati'] !== null &&
+                    !isNaN(parseFloat(d['CJ - min - prijati']))
+                );
+                pData.sort((a,b) => (a.ROK || 0) - (b.ROK || 0));
+
+                const osyBody = pData.map(d => {
+                    let rok = d.ROK ? parseInt(d.ROK) : "Neznámý rok";
+                    let obor = d['NAZEV OBORU'] || d['ZAMERENI'] || d['KKOV'] || d.SMO16 || "";
+                    let zkracenyObor = obor.length > 15 ? obor.substring(0, 15) + '...' : obor;
+                    return `${rok}\n(${zkracenyObor})`;
+                });
+
+                const bodyCJ = pData.map(d => parseFloat(d['CJ - min - prijati']));
+                const bodyMA = pData.map(d => parseFloat(d['MA - min - prijati']));
+
+                grafBody.setOption({
+                    ...darkTheme,
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+                    legend: { data: ['Český jazyk (min)', 'Matematika (min)'], bottom: 0, textStyle: { color: '#94a3b8' } },
+                    grid: { left: '3%', right: '4%', bottom: '15%', top: '10%', containLabel: true },
+                    xAxis: { type: 'category', data: osyBody, axisLabel: { color: '#94a3b8', interval: 0 } },
+                    yAxis: { type: 'value', name: 'Body', splitLine: { lineStyle: { color: '#1e293b' } } },
+                    series: [
+                        { name: 'Český jazyk (min)', type: 'line', data: bodyCJ, itemStyle: { color: '#f87171' }, symbolSize: 10, lineStyle: { width: 3 } },
+                        { name: 'Matematika (min)', type: 'line', data: bodyMA, itemStyle: { color: '#60a5fa' }, symbolSize: 10, lineStyle: { width: 3 } }
+                    ]
+                });
+
+            } catch (e) { console.error(e); }
+        }
+
+        document.getElementById('vyber-kraj').addEventListener('change', (e) => nactiSkolyProKraj(e.target.value));
+        document.getElementById('vyber-redizo').addEventListener('change', (e) => nactiProfilSkoly(e.target.value, e.target.options[e.target.selectedIndex].text));
+        window.addEventListener('resize', () => { grafZajem.resize(); grafMaturity.resize(); grafBody.resize(); });
+        nactiKraje();
+    </script>
+</body>
+</html>

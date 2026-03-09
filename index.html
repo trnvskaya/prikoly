@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Školství | Bakalářská práce</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+    <nav class="border-b border-slate-800 bg-slate-950/50 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-xl font-bold bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
+                📊 Data Školství
+            </div>
+            <div class="space-x-6 text-sm font-medium text-slate-400">
+                <a href="index.html" class="text-white hover:text-indigo-400 transition-colors">Hlavní panel</a>
+                <a href="#" class="hover:text-indigo-400 transition-colors">Průzkumník škol</a>
+                <a href="#" class="hover:text-indigo-400 transition-colors">Národní trendy</a>
+                <a href="#" class="hover:text-indigo-400 transition-colors">AI Experiment</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto px-6 pt-20 pb-12 text-center">
+        <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight mb-6">
+            Přijímačky a maturity <br>
+            <span class="text-indigo-500">pod drobnohledem dat.</span>
+        </h1>
+        <p class="text-lg text-slate-400 mb-10 max-w-2xl mx-auto">
+            Interaktivní analýza kompletních otevřených dat CERMATu. Prozkoumejte převisy poptávky, bodové hranice a zjistěte, jak by si s nejtěžšími úlohami poradila umělá inteligence.
+        </p>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl mx-auto text-left">
+            <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                Ukázka: Kapacity vs. Přihlášky (Top 5 škol)
+            </h2>
+            
+            <div id="muj-prvni-graf" style="width: 100%; height: 450px;"></div>
+        </div>
+    </main>
+
+    <script>
+        async function nakresliGraf() {
+            try {
+                // 1. Stáhneme data z našeho nového Python endpointu
+                const response = await fetch('http://127.0.0.1:8000/api/skoly/ukazka_graf');
+                
+                if (!response.ok) {
+                    throw new Error("API nevrátilo úspěšný kód.");
+                }
+
+                const data = await response.json();
+
+                // 2. Připravíme si data do seznamů (polí), jak to ECharts vyžaduje
+                // Zkrátíme dlouhé názvy škol, ať se nám vejdou na osu X
+                const nazvySkol = data.map(skola => {
+                    let nazev = skola['NAZEV SKOLY'];
+                    return nazev.length > 25 ? nazev.substring(0, 25) + '...' : nazev;
+                });
+                
+                const kapacity = data.map(skola => skola['KAPACITA']);
+                const prihlasky = data.map(skola => skola['PRIHLASKY CELKEM']);
+
+                // 3. Inicializujeme graf na našem plátně (téma 'dark' se k nám skvěle hodí)
+                const platno = document.getElementById('muj-prvni-graf');
+                const mujGraf = echarts.init(platno, 'dark');
+
+                // 4. Nastavení toho, jak má graf vypadat (Konfigurace)
+                const nastaveni = {
+                    backgroundColor: 'transparent', // Průhledné pozadí, ať vynikne náš Tailwind
+                    tooltip: { 
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' }
+                    },
+                    legend: { 
+                        data: ['Kapacita', 'Přihlášky celkem'], 
+                        textStyle: { color: '#cbd5e1' } 
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '15%', // Větší místo dole pro názvy škol
+                        containLabel: true
+                    },
+                    xAxis: { 
+                        type: 'category', 
+                        data: nazvySkol,
+                        axisLabel: {
+                            interval: 0,
+                            rotate: 30, // Nakloníme text, ať se tam ty školy vejdou
+                            color: '#94a3b8'
+                        }
+                    },
+                    yAxis: { 
+                        type: 'value',
+                        splitLine: {
+                            lineStyle: { color: '#334155' } // Jemné mřížky v pozadí
+                        }
+                    },
+                    series: [
+                        {
+                            name: 'Kapacita',
+                            type: 'bar', // Sloupcový graf
+                            data: kapacity,
+                            itemStyle: { color: '#6366f1', borderRadius: [4, 4, 0, 0] } // Indigo barva + kulaté rohy
+                        },
+                        {
+                            name: 'Přihlášky celkem',
+                            type: 'bar',
+                            data: prihlasky,
+                            itemStyle: { color: '#06b6d4', borderRadius: [4, 4, 0, 0] } // Cyan barva + kulaté rohy
+                        }
+                    ]
+                };
+
+                // 5. Vykresli to!
+                mujGraf.setOption(nastaveni);
+
+                // 6. Responzivita: Překresli graf, když se změní velikost okna
+                window.addEventListener('resize', function() {
+                    mujGraf.resize();
+                });
+
+            } catch (error) {
+                console.error("Chyba při kreslení grafu:", error);
+                document.getElementById('muj-prvni-graf').innerHTML = `
+                    <div class="flex items-center justify-center h-full text-red-400 flex-col gap-2">
+                        <span class="text-3xl">⚠️</span>
+                        <p>Chyba při načítání dat.</p>
+                        <p class="text-sm">Běží ti v terminálu FastAPI? Jmenují se sloupce KAPACITA a PRIHLASKY CELKEM?</p>
+                    </div>`;
+            }
+        }
+
+        // Spustit po načtení stránky
+        nakresliGraf();
+    </script>
+</body>
+</html>
