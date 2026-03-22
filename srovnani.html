@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Srovnávač škol | Data Školství</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        html { overflow-y: scroll; }
+        body { font-family: 'Inter', sans-serif; background-color: #050505; color: #ededed; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .border-hairline { border-color: rgba(255, 255, 255, 0.08); }
+        
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 0.7rem center;
+            background-size: 1em;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+        * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.15) transparent; }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/30 selection:text-indigo-200 min-h-screen flex flex-col">
+
+    <nav class="border-b border-hairline bg-[#050505]/80 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-[1200px] mx-auto px-6 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-8">
+                <div class="text-lg font-semibold tracking-tight text-white flex items-center gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-blue-400"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                    Data Školství
+                </div>
+                <div class="hidden md:flex space-x-6 text-[13px] font-medium text-gray-400">
+                    <a href="index.html" class="hover:text-white transition-colors">Dashboard</a>
+                    <a href="skoly.html" class="hover:text-white transition-colors">Průzkumník škol</a>
+                    <a href="ulohy.html" class="hover:text-white transition-colors">Položková data</a>
+                    <a href="srovnani.html" class="text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.3)]">Srovnávač</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-[1200px] mx-auto w-full px-6 pt-12 pb-24 flex-grow flex flex-col relative overflow-hidden">
+        
+        <div class="mb-12">
+            <h1 class="text-3xl font-semibold tracking-tight text-white mb-2">Srovnávací analýza institucí</h1>
+            <p class="text-[14px] text-gray-500 font-mono">Head-to-head porovnání výkonnostních a kapacitních metrik</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16 relative z-10">
+            <div class="space-y-4">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-3 h-3 rounded-full bg-indigo-400"></div>
+                    <h2 class="text-[11px] font-mono text-gray-400 uppercase tracking-widest">Instituce A</h2>
+                </div>
+                <select id="kraj-A" class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-300 outline-none focus:border-indigo-500 transition-colors cursor-pointer hover:bg-[#111]">
+                    <option value="">Načítám kraje...</option>
+                </select>
+                <select id="skola-A" disabled class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-500 outline-none focus:border-indigo-500 transition-colors cursor-pointer disabled:opacity-50 hover:bg-[#111]">
+                    <option value="">Čekám na výběr kraje...</option>
+                </select>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-3 h-3 rounded-full bg-teal-400"></div>
+                    <h2 class="text-[11px] font-mono text-gray-400 uppercase tracking-widest">Instituce B</h2>
+                </div>
+                <select id="kraj-B" class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-300 outline-none focus:border-teal-500 transition-colors cursor-pointer hover:bg-[#111]">
+                    <option value="">Načítám kraje...</option>
+                </select>
+                <select id="skola-B" disabled class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-500 outline-none focus:border-teal-500 transition-colors cursor-pointer disabled:opacity-50 hover:bg-[#111]">
+                    <option value="">Čekám na výběr kraje...</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="srovnani-kontejner" style="display: none;" class="space-y-16 relative z-10">
+            
+            <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-stretch gap-8 mb-8">
+                <div class="bg-[#0a0a0a] border border-hairline rounded-xl p-8 flex flex-col shadow-lg">
+                    <h2 id="metric-nazev-A" class="text-white font-medium text-xl mb-8 min-h-[56px] tracking-tight leading-snug">Instituce A</h2>
+                    <div class="space-y-8 flex-grow">
+                        <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Maturitní úspěšnost</div><div id="metric-A-maturita" class="text-4xl text-white font-light tracking-tight">- %</div></div>
+                        <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Index poptávky</div><div id="metric-A-index" class="text-4xl text-indigo-400 font-light font-mono tracking-tight">- x</div></div>
+                        <div class="grid grid-cols-2 gap-6 pt-6 border-t border-hairline mt-auto">
+                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Český jazyk</div><div id="metric-A-jpz-cj" class="text-2xl text-gray-300 font-light">-</div></div>
+                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Matematika</div><div id="metric-A-jpz-ma" class="text-2xl text-gray-300 font-light">-</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hidden md:flex flex-col items-center justify-center opacity-20 select-none">
+                    <div class="w-[1px] h-full bg-white"></div>
+                </div>
+
+                <div class="bg-[#0a0a0a] border border-hairline rounded-xl p-8 flex flex-col shadow-lg">
+                    <h2 id="metric-nazev-B" class="text-white font-medium text-xl mb-8 min-h-[56px] tracking-tight leading-snug">Instituce B</h2>
+                    <div class="space-y-8 flex-grow">
+                        <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Maturitní úspěšnost</div><div id="metric-B-maturita" class="text-4xl text-white font-light tracking-tight">- %</div></div>
+                        <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Index poptávky</div><div id="metric-B-index" class="text-4xl text-teal-400 font-light font-mono tracking-tight">- x</div></div>
+                        <div class="grid grid-cols-2 gap-6 pt-6 border-t border-hairline mt-auto">
+                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Český jazyk</div><div id="metric-B-jpz-cj" class="text-2xl text-gray-300 font-light">-</div></div>
+                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Matematika</div><div id="metric-B-jpz-ma" class="text-2xl text-gray-300 font-light">-</div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-transparent border border-hairline rounded-xl p-6">
+                    <h3 class="text-[13px] font-mono text-gray-400 mb-2 uppercase tracking-widest text-center">Strukturální profil</h3>
+                    <div id="graf-radar" style="width: 100%; height: 500px;"></div>
+                </div>
+                <div class="bg-transparent border border-hairline rounded-xl p-6">
+                    <h3 class="text-[13px] font-mono text-gray-400 mb-2 uppercase tracking-widest text-center">Trend poptávky</h3>
+                    <div id="graf-trend" style="width: 100%; height: 500px;"></div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const grafRadar = echarts.init(document.getElementById('graf-radar'));
+        const grafTrend = echarts.init(document.getElementById('graf-trend'));
+        
+        let dataA = null;
+        let dataB = null;
+        
+        let nazevA = 'Instituce A';
+        let nazevB = 'Instituce B';
+
+        const COLOR_A = '#818cf8'; 
+        const COLOR_B = '#2dd4bf'; 
+        const TEXT_COLOR = '#a1a1aa'; 
+
+        const theme = {
+            backgroundColor: 'transparent',
+            textStyle: { fontFamily: 'JetBrains Mono', color: TEXT_COLOR },
+            tooltip: { 
+                backgroundColor: '#18181b', 
+                borderColor: '#27272a', 
+                textStyle: { color: '#e4e4e7', fontSize: 13, fontFamily: 'Inter' }, 
+                padding: [12, 16],
+                appendToBody: true, 
+                confine: true 
+            }
+        };
+
+        const urlParams = new URLSearchParams(window.location.search);
+        let initS1 = urlParams.get('s1');
+        let initS2 = urlParams.get('s2');
+
+        async function init() {
+            try {
+                const res = await fetch('http://127.0.0.1:8000/api/seznam_kraju');
+                const kraje = await res.json();
+                const options = '<option value="">-- Vyberte kraj --</option>' + kraje.map(k => `<option value="${k}">${k}</option>`).join('');
+                document.getElementById('kraj-A').innerHTML = options;
+                document.getElementById('kraj-B').innerHTML = options;
+
+                if(initS1) loadSchoolData('A', initS1, true);
+                if(initS2) loadSchoolData('B', initS2, true);
+
+            } catch (e) { console.error("Chyba API:", e); }
+        }
+
+        async function onKrajChange(side, kraj) {
+            const selectSkola = document.getElementById(`skola-${side}`);
+            if (!kraj) { 
+                selectSkola.disabled = true; selectSkola.innerHTML = '<option value="">Čekám...</option>'; return; 
+            }
+            selectSkola.disabled = false; selectSkola.innerHTML = '<option value="">Načítám data...</option>';
+            const res = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(kraj)}`);
+            const skoly = await res.json();
+            selectSkola.innerHTML = '<option value="">-- Vyberte instituci --</option>' + skoly.map(s => `<option value="${s.REDIZO}">${s['NAZEV SKOLY']}</option>`).join('');
+        }
+
+        async function loadSchoolData(side, redizo, isInit = false) {
+            if (!redizo) return;
+            
+            if (!isInit) {
+                if (side === 'A') initS1 = redizo; else initS2 = redizo;
+                const newUrl = new URL(window.location);
+                if(initS1) newUrl.searchParams.set('s1', initS1);
+                if(initS2) newUrl.searchParams.set('s2', initS2);
+                window.history.replaceState({}, '', newUrl);
+            }
+
+            try {
+                const res = await fetch(`http://127.0.0.1:8000/api/skola/detail/${redizo}`);
+                const data = await res.json();
+                
+                let nazev = "Škola";
+                if(data.zajem && data.zajem.length > 0) {
+                    nazev = data.zajem[0]['NAZEV SKOLY'] || "Vybraná instituce";
+                }
+                
+                document.getElementById(`metric-nazev-${side}`).innerText = nazev; 
+
+                if (side === 'A') { dataA = data; nazevA = nazev; } 
+                else { dataB = data; nazevB = nazev; }
+                
+                checkAndRender();
+            } catch (e) { console.error(e); }
+        }
+
+        function extractLatestMetrics(data) {
+            if(!data || !data.zajem || data.zajem.length === 0) return { kap: 0, pri: 0, ind: 0, mat: 0, jpz_cj: '-', jpz_ma: '-' };
+            
+            const maxRokZajem = Math.max(...data.zajem.map(d => parseInt(d.ROK) || 0));
+            const dLatest = data.zajem.filter(d => parseInt(d.ROK) === maxRokZajem);
+            let kap = dLatest.reduce((s, d) => s + (parseInt(d.KAPACITA) || 0), 0);
+            let pri = dLatest.reduce((s, d) => s + (parseInt(d['PRIHLASKY CELKEM']) || 0), 0);
+            let ind = dLatest.reduce((s, d) => s + (parseFloat(d['INDEX POPTAVKY']) || 0), 0) / (dLatest.length || 1);
+            
+            let mat = 0;
+            let mData = (data.maturity || []).filter(d => d.termin === 'jaro' || d.termin === 'komplet').sort((a,b) => a.rok - b.rok);
+            if(mData.length > 0) mat = parseFloat(mData[mData.length-1].spolecna_cast_mz_celkem_podil_uspesnych_pct) || 0;
+
+            let jpz_cj = '-', jpz_ma = '-';
+            if(data.prijimacky && data.prijimacky.length > 0) {
+                const maxRokJPZ = Math.max(...data.prijimacky.map(d => parseInt(d.ROK) || 0));
+                const pLatest = data.prijimacky.filter(d => parseInt(d.ROK) === maxRokJPZ);
+                const cjVal = Math.max(...pLatest.map(d => parseFloat(d['CJ - min - prijati'])).filter(v => !isNaN(v)));
+                const maVal = Math.max(...pLatest.map(d => parseFloat(d['MA - min - prijati'])).filter(v => !isNaN(v)));
+                
+                if (pLatest.length > 0 && isFinite(cjVal)) jpz_cj = cjVal.toFixed(1);
+                if (pLatest.length > 0 && isFinite(maVal)) jpz_ma = maVal.toFixed(1);
+            }
+
+            return { kap, pri, ind, mat, jpz_cj, jpz_ma, rok: maxRokZajem };
+        }
+
+        function checkAndRender() {
+            if (!dataA || !dataB) return; 
+            
+            const kontejner = document.getElementById('srovnani-kontejner');
+            if (kontejner.style.display === 'none') {
+                kontejner.style.display = 'block';
+                grafRadar.resize();
+                grafTrend.resize();
+            }
+
+            const metA = extractLatestMetrics(dataA);
+            const metB = extractLatestMetrics(dataB);
+
+            document.getElementById('metric-A-maturita').innerText = isNaN(metA.mat) ? '-' : metA.mat.toFixed(1) + '%';
+            document.getElementById('metric-A-index').innerText = isNaN(metA.ind) ? '-' : metA.ind.toFixed(2) + 'x';
+            document.getElementById('metric-A-jpz-cj').innerText = metA.jpz_cj;
+            document.getElementById('metric-A-jpz-ma').innerText = metA.jpz_ma;
+
+            document.getElementById('metric-B-maturita').innerText = isNaN(metB.mat) ? '-' : metB.mat.toFixed(1) + '%';
+            document.getElementById('metric-B-index').innerText = isNaN(metB.ind) ? '-' : metB.ind.toFixed(2) + 'x';
+            document.getElementById('metric-B-jpz-cj').innerText = metB.jpz_cj;
+            document.getElementById('metric-B-jpz-ma').innerText = metB.jpz_ma;
+
+            // --- RADAR GRAF ---
+            const maxKap = Math.max(metA.kap, metB.kap, 100) * 1.1;
+            const maxInd = Math.max(metA.ind, metB.ind, 3) * 1.1;
+
+            const radarValsA = [metA.kap, metA.mat, metA.ind, metA.pri];
+            const radarValsB = [metB.kap, metB.mat, metB.ind, metB.pri];
+
+            grafRadar.setOption({
+                ...theme,
+                tooltip: {
+                    ...theme.tooltip,
+                    formatter: function (params) {
+                        let res = `<div style="margin-bottom:5px;font-weight:600;">${params.name}</div>`;
+                        let indicators = ['Kapacita', 'Úspěšnost MZ', 'Index poptávky', 'Přihlášky'];
+                        for (let i = 0; i < params.value.length; i++) {
+                            let val = params.value[i];
+                            if (typeof val === 'number') {
+                                // Zaokrouhlení
+                                val = (i === 2) ? val.toFixed(2) : val.toFixed(1);
+                                if (i === 1) val += '%';
+                            }
+                            res += `<div style="display:flex;justify-content:space-between;margin-top:2px;">
+                                        <span style="color:#a1a1aa;margin-right:15px;">${indicators[i]}</span>
+                                        <span style="font-weight:bold;color:#fff;">${val}</span>
+                                    </div>`;
+                        }
+                        return res;
+                    }
+                },
+                legend: { data: [nazevA, nazevB], top: 0, left: 'center', orient: 'vertical', textStyle: { color: TEXT_COLOR, fontSize: 13 }, itemGap: 8, icon: 'circle' },
+                radar: {
+                    indicator: [
+                        { name: 'Kapacita', max: maxKap },
+                        { name: 'Úspěšnost MZ', max: 100 },
+                        { name: 'Index poptávky', max: maxInd },
+                        { name: 'Přihlášky', max: Math.max(metA.pri, metB.pri, 100) * 1.1 }
+                    ],
+                    radius: '45%', 
+                    center: ['50%', '54%'], 
+                    splitNumber: 4,
+                    splitArea: { areaStyle: { color: ['transparent'] } }, 
+                    axisLine: { lineStyle: { color: '#27272a' } }, 
+                    splitLine: { lineStyle: { color: '#27272a' } },
+                    axisName: { color: '#d4d4d8', fontSize: 13, fontFamily: 'Inter', padding: [5, 10] } 
+                },
+                series: [{
+                    type: 'radar',
+                    symbol: 'circle', symbolSize: 6,
+                    lineStyle: { width: 2 },
+                    data: [
+                        { value: radarValsA, name: nazevA, itemStyle: { color: COLOR_A }, areaStyle: { color: 'rgba(129, 140, 248, 0.15)' } },
+                        { value: radarValsB, name: nazevB, itemStyle: { color: COLOR_B }, areaStyle: { color: 'rgba(45, 212, 191, 0.15)' } }
+                    ]
+                }]
+            });
+
+            // --- TREND GRAF ---
+            let rokySet = new Set();
+            const aggr = (data) => {
+                let res = {};
+                data.zajem.forEach(d => {
+                    let r = d.ROK; rokySet.add(r);
+                    if(!res[r]) { res[r] = { sum: 0, count: 0 }; }
+                    res[r].sum += parseFloat(d['INDEX POPTAVKY']) || 0;
+                    res[r].count += 1;
+                });
+                return res;
+            };
+            const aTrend = aggr(dataA);
+            const bTrend = aggr(dataB);
+            
+            const rokyArr = Array.from(rokySet).sort();
+            const sDataA = rokyArr.map(r => aTrend[r] ? parseFloat((aTrend[r].sum / aTrend[r].count).toFixed(2)) : 0);
+            const sDataB = rokyArr.map(r => bTrend[r] ? parseFloat((bTrend[r].sum / bTrend[r].count).toFixed(2)) : 0);
+
+            const absolutniMax = Math.max(...sDataA, ...sDataB, 3) * 1.1;
+            const yMaxTrend = Math.ceil(absolutniMax * 2) / 2;
+
+            grafTrend.setOption({
+                ...theme,
+                tooltip: { ...theme.tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+                legend: { data: [nazevA, nazevB], top: 0, left: 'center', orient: 'vertical', textStyle: { color: TEXT_COLOR, fontSize: 13 }, itemGap: 8, icon: 'circle' },
+                grid: { left: '8%', right: '5%', bottom: '10%', top: '25%', containLabel: true },
+                xAxis: { type: 'category', data: rokyArr, axisLine: { lineStyle: { color: '#27272a' } }, axisLabel: { color: '#a1a1aa', fontSize: 13, margin: 16 } },
+                yAxis: { 
+                    type: 'value', 
+                    splitLine: { lineStyle: { color: '#18181b', type: 'dashed' } }, 
+                    axisLabel: { color: '#a1a1aa', fontSize: 13, formatter: function(val) { return val.toFixed(1); } }, 
+                    max: yMaxTrend 
+                },
+                series: [
+                    { name: nazevA, type: 'bar', data: sDataA, itemStyle: { color: COLOR_A, borderRadius: [4,4,0,0] }, barWidth: '30%', barGap: '20%' },
+                    { name: nazevB, type: 'bar', data: sDataB, itemStyle: { color: COLOR_B, borderRadius: [4,4,0,0] }, barWidth: '30%' }
+                ]
+            });
+        }
+
+        document.getElementById('kraj-A').addEventListener('change', e => onKrajChange('A', e.target.value));
+        document.getElementById('kraj-B').addEventListener('change', e => onKrajChange('B', e.target.value));
+        document.getElementById('skola-A').addEventListener('change', e => loadSchoolData('A', e.target.value));
+        document.getElementById('skola-B').addEventListener('change', e => loadSchoolData('B', e.target.value));
+        
+        window.addEventListener('resize', () => { 
+            if(document.getElementById('srovnani-kontejner').style.display !== 'none') {
+                grafRadar.resize(); 
+                grafTrend.resize(); 
+            }
+        });
+
+        init();
+    </script>
+</body>
+</html>

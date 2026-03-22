@@ -110,10 +110,10 @@ async def get_analyza_uloh(
         if termin and termin != "":
             if termin == "1":
                 # Hledá 1, A, jarní, řádný
-                hledana_slova = ["1", "a", "jarní", "radny", "řádný"]
+                hledana_slova = ["1", "a", "jarní", "radny", "řádný", "j"]
             else:
                 # Hledá 2, B, podzimní, náhradní
-                hledana_slova = ["2", "b", "podzimní", "nahradni", "náhradní"]
+                hledana_slova = ["2", "b", "podzimní", "nahradni", "náhradní", "p"]
                 
             filtered = [d for d in filtered if any(slovo in str(d["termin"]).lower() for slovo in hledana_slova)]
             
@@ -124,11 +124,6 @@ async def get_analyza_uloh(
     except FileNotFoundError:
         return {"error": "Soubor ulohy_uspesnost.json nebyl nalezen."}
 
-
-
-import pandas as pd
-import numpy as np
-from fastapi import APIRouter
 
 @app.get("/api/maturita/trend")
 async def get_maturita_trend():
