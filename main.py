@@ -1,10 +1,13 @@
-from fastapi import FastAPI, APIRouter, Query
+from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 import pandas as pd
 import json
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 
-app = FastAPI(title="Data Školství API")
+# ==========================================
+# API CONFIGURATION
+# ==========================================
+app = FastAPI(title="Education Data API")
 
 app.add_middleware(
     CORSMiddleware,
@@ -13,182 +16,206 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 1. NAČTENÍ VŠECH 3 AGREGOVANÝCH SOUBORŮ
-print("Načítám Parquet soubory do paměti...")
-df_prihlasky = pd.read_parquet("data/jpz_prihlasky_agregovana.parquet")
-df_vysledky = pd.read_parquet("data/jpz_vysledky_agregovana.parquet")
-df_maturity = pd.read_parquet("data/maturita_agregovana_20_25.parquet")
-print("Data úspěšně načtena! Server běží.")
+# ==========================================
+# DATA LOADING
+# ==========================================
+print("Loading Parquet files into memory...")
+
+try:
+    df_applications = pd.read_parquet("data/jpz_prihlasky_agregovana.parquet")
+    df_results = pd.read_parquet("data/jpz_vysledky_agregovana.parquet")
+    df_graduation = pd.read_parquet("data/maturita_agregovana_20_25.parquet")
+    print("Data successfully loaded! Server is running.")
+except Exception as e:
+    print(f"Error loading datasets: {e}")
 
 
-# Tvůj původní endpoint pro první ukázku
-@app.get("/api/skoly/ukazka_graf")
-def ukazka_graf():
-    ukazka = df_prihlasky[['NAZEV SKOLY', 'KAPACITA', 'PRIHLASKY CELKEM']].dropna().head(5)
-    return ukazka.to_dict(orient="records")
-
-# Tvůj původní endpoint pro filtrování krajů
-@app.get("/api/skoly/filtr")
-def filtruj_skoly(kraj_vyber: str = "Hlavní město Praha"):
-    df_filtr = df_prihlasky[df_prihlasky['KRAJ'] == kraj_vyber]
-    vysledek = df_filtr[['NAZEV SKOLY', 'KAPACITA', 'PRIHLASKY CELKEM']].dropna().head(10)
-    return vysledek.to_dict(orient="records")
+# ==========================================
+# ENDPOINTS: BASIC EXAMPLES
+# ==========================================
+@app.get("/api/skoly/ukazka_graf", response_model=List[Dict[str, Any]])
+def get_sample_chart():
+    """Returns a small sample of schools for testing purposes."""
+    sample_data = df_applications[['NAZEV SKOLY', 'KAPACITA', 'PRIHLASKY CELKEM']].dropna().head(5)
+    return sample_data.to_dict(orient="records")
 
 
-# ---------------------------------------------------------
-# NOVÉ: Kompletní profil jedné školy (propojení 3 souborů)
-# ---------------------------------------------------------
-@app.get("/api/skola/detail/{hledane_redizo}")
-def kompletni_profil_skoly(hledane_redizo: str):
+@app.get("/api/skoly/filtr", response_model=List[Dict[str, Any]])
+def filter_schools(selected_region: str = Query("Hlavní město Praha", alias="kraj_vyber")):
+    """Filters schools based on the selected region."""
+    df_filtered = df_applications[df_applications['KRAJ'] == selected_region]
+    result = df_filtered[['NAZEV SKOLY', 'KAPACITA', 'PRIHLASKY CELKEM']].dropna().head(10)
+    return result.to_dict(orient="records")
+
+
+# ==========================================
+# ENDPOINTS: SCHOOL PROFILES & METADATA
+# ==========================================
+@app.get("/api/seznam_kraju", response_model=List[str])
+def get_regions_list():
+    """Returns an alphabetically sorted list of all unique regions."""
+    regions = df_applications['KRAJ'].dropna().unique().tolist()
+    return sorted(regions)
+
+
+@app.get("/api/seznam_skol/{target_region}", response_model=List[Dict[str, Any]])
+def get_schools_by_region(target_region: str):
+    """Returns a list of schools (REDIZO and Name) for a specific region."""
+    df_region = df_applications[df_applications['KRAJ'] == target_region]
+    schools = df_region[['REDIZO', 'NAZEV SKOLY']].drop_duplicates().sort_values('NAZEV SKOLY')
+    return schools.to_dict(orient="records")
+
+
+@app.get("/api/skola/detail/{target_redizo}", response_model=Dict[str, Any])
+def get_school_profile(target_redizo: str):
     """
-    Tento endpoint dostane REDIZO a vrátí všechna dostupná data 
-    z přihlášek, výsledků přijímaček a maturit pro danou školu.
+    Fetches comprehensive data for a specific school using its REDIZO code.
+    Combines application interest, admission results, and graduation success rates.
     """
+    # 1. Applications data (Interest and capacity)
+    interest = df_applications[df_applications['REDIZO'] == target_redizo]
     
-    # 1. Data z přihlášek (Zájem a kapacita)
-    zajem = df_prihlasky[df_prihlasky['REDIZO'] == hledane_redizo]
+    # 2. Admissions data (Points required)
+    admissions = df_results[df_results['REDIZO'] == target_redizo]
     
-    # 2. Data z výsledků JPZ (Jaké byly body)
-    prijimacky = df_vysledky[df_vysledky['REDIZO'] == hledane_redizo]
-    
-    # 3. Data z maturit (Úspěšnost) - tady máš malá písmena
-    maturity = df_maturity[df_maturity['redizo'] == hledane_redizo]
+    # 3. Graduation data (Success rate)
+    graduation = df_graduation[df_graduation['redizo'] == target_redizo]
 
-    # Všechno zabalíme do jednoho slovníku a pošleme na web.
-    # Používáme .fillna(""), aby prázdné buňky nedělaly chyby v JSONu.
+    # Package into a single dictionary. Using .fillna("") to prevent JSON serialization errors.
     return {
-        "zajem": zajem.fillna("").to_dict(orient="records"),
-        "prijimacky": prijimacky.fillna("").to_dict(orient="records"),
-        "maturity": maturity.fillna("").to_dict(orient="records")
+        "zajem": interest.fillna("").to_dict(orient="records"),
+        "prijimacky": admissions.fillna("").to_dict(orient="records"),
+        "maturity": graduation.fillna("").to_dict(orient="records")
     }
 
-# ---------------------------------------------------------
-# NOVÉ: Kaskádové filtry (Kraj -> Škola)
-# ---------------------------------------------------------
-@app.get("/api/seznam_kraju")
-def seznam_kraju():
-    """Vrátí abecedně seřazený seznam všech unikátních krajů."""
-    # Vezmeme sloupec KRAJ, vyhodíme prázdné hodnoty a uděláme unikátní seznam
-    kraje = df_prihlasky['KRAJ'].dropna().unique().tolist()
-    return sorted(kraje)
 
-@app.get("/api/seznam_skol/{hledany_kraj}")
-def seznam_skol_kraj(hledany_kraj: str):
-    """Vrátí seznam škol (REDIZO a Název) pro konkrétní kraj."""
-    # Vyfiltrujeme jen daný kraj
-    df_kraj = df_prihlasky[df_prihlasky['KRAJ'] == hledany_kraj]
-    
-    # Vezmeme REDIZO a NAZEV SKOLY, odstraníme duplikáty a seřadíme abecedně
-    skoly = df_kraj[['REDIZO', 'NAZEV SKOLY']].drop_duplicates().sort_values('NAZEV SKOLY')
-    
-    return skoly.to_dict(orient="records")
-
-
-@app.get("/api/ulohy/analyza")
-async def get_analyza_uloh(
-    zkouska: str = Query("JPZ"), 
-    predmet: str = Query("MA"), 
-    rok: Optional[int] = Query(None),
-    delka_studia: Optional[str] = Query(None),
-    termin: Optional[str] = Query(None) # Nově je volitelný
+# ==========================================
+# ENDPOINTS: TASKS ANALYSIS (JSON DATA)
+# ==========================================
+@app.get("/api/ulohy/analyza", response_model=List[Dict[str, Any]])
+async def get_tasks_analysis(
+    exam: str = Query("JPZ", alias="zkouska"), 
+    subject: str = Query("MA", alias="predmet"), 
+    year: Optional[int] = Query(None, alias="rok"),
+    study_length: Optional[str] = Query(None, alias="delka_studia"),
+    term: Optional[str] = Query(None, alias="termin")
 ):
+    """
+    Analyzes and filters individual task difficulty based on exact parameters.
+    Uses 'alias' so the frontend can still use Czech query parameters.
+    """
     try:
-        with open('data/ulohy_uspesnost.json', 'r', encoding='utf-8') as f:
-            data = json.load(f)
+        with open('data/ulohy_uspesnost.json', 'r', encoding='utf-8') as file:
+            tasks_data = json.load(file)
             
-        # 1. Základní filtry
-        filtered = [d for d in data if d["zkouska"] == zkouska and d["predmet"] == predmet]
+        # 1. Base filters (Exam type and Subject)
+        filtered_tasks = [d for d in tasks_data if d["zkouska"] == exam and d["predmet"] == subject]
         
-        if rok:
-            filtered = [d for d in filtered if d["rok"] == rok]
+        # Filter by Year
+        if year:
+            filtered_tasks = [d for d in filtered_tasks if d["rok"] == year]
             
-        # 2. Filtr pro délku studia (pouze pokud nebyla vybrána možnost "Všechny")
-        if delka_studia and delka_studia != "" and zkouska == "JPZ":
-            filtered = [d for d in filtered if str(d["delka_studia"]) == str(delka_studia)]
+        # 2. Filter by Study Length (Applies only to high school admissions - JPZ)
+        if study_length and study_length != "" and exam == "JPZ":
+            filtered_tasks = [d for d in filtered_tasks if str(d["delka_studia"]) == str(study_length)]
             
-        # 3. Super-chytrý filtr pro termíny (řeší zmatky Cermatu)
-        if termin and termin != "":
-            if termin == "1":
-                # Hledá 1, A, jarní, řádný
-                hledana_slova = ["1", "a", "jarní", "radny", "řádný", "j"]
+        # 3. Smart filter for Terms (Resolves CERMAT's inconsistent naming conventions)
+        if term and term != "":
+            if term == "1":
+                # Matches: 1, A, jarní (spring), řádný (regular)
+                search_keywords = ["1", "a", "jarní", "radny", "řádný", "j"]
             else:
-                # Hledá 2, B, podzimní, náhradní
-                hledana_slova = ["2", "b", "podzimní", "nahradni", "náhradní", "p"]
+                # Matches: 2, B, podzimní (autumn), náhradní (substitute)
+                search_keywords = ["2", "b", "podzimní", "nahradni", "náhradní", "p"]
                 
-            filtered = [d for d in filtered if any(slovo in str(d["termin"]).lower() for slovo in hledana_slova)]
+            filtered_tasks = [
+                d for d in filtered_tasks 
+                if any(word in str(d["termin"]).lower() for word in search_keywords)
+            ]
             
-        filtered.sort(key=lambda x: x["uspesnost"])
+        # Sort by success rate ascending (Hardest first)
+        filtered_tasks.sort(key=lambda x: x["uspesnost"])
         
-        return filtered
+        return filtered_tasks
         
     except FileNotFoundError:
-        return {"error": "Soubor ulohy_uspesnost.json nebyl nalezen."}
+        return [{"error": "Source file 'ulohy_uspesnost.json' was not found."}]
 
 
-@app.get("/api/maturita/trend")
-async def get_maturita_trend():
+# ==========================================
+# ENDPOINTS: GRADUATION TRENDS
+# ==========================================
+@app.get("/api/maturita/trend", response_model=List[Dict[str, Any]])
+async def get_graduation_trend():
+    """
+    Calculates the national weighted average of graduation scores 
+    for Czech Language and Mathematics over the years.
+    """
     try:
-        # Načteme agregovaná data
-        df = pd.read_parquet('data/maturita_agregovana_20_25.parquet')
+        # Reloading data locally to ensure fresh state (optional, can use global df_graduation)
+        df_grad = pd.read_parquet('data/maturita_agregovana_20_25.parquet')
         
-        # 1. ČIŠTĚNÍ DAT: Potřebujeme jak % skóre, tak i počty žáků, kteří to psali
-        sloupce_na_cisla = [
+        # 1. DATA CLEANING: Ensure string percentages are converted to valid floats
+        numeric_columns = [
             'cesky_jazyk_prumerny_pct_skor', 'matematika_prumerny_pct_skor',
             'cesky_jazyk_konali', 'matematika_konali'
         ]
         
-        for col in sloupce_na_cisla:
-            # Převedeme na string, nahradíme čárky, vymažeme % a uděláme z toho čísla
-            if df[col].dtype == object:
-                df[col] = df[col].astype(str).str.replace(',', '.', regex=False).str.replace('%', '', regex=False)
-            df[col] = pd.to_numeric(df[col], errors='coerce')
+        for col in numeric_columns:
+            if df_grad[col].dtype == object:
+                df_grad[col] = df_grad[col].astype(str).str.replace(',', '.', regex=False).str.replace('%', '', regex=False)
+            df_grad[col] = pd.to_numeric(df_grad[col], errors='coerce')
             
-        # Filtr na termín (jarní)
-        df_jarni = df[df['termin'].astype(str).str.contains('1|jarní|radny|jaro', case=False, na=False)]
-        if df_jarni.empty:
-            df_jarni = df
+        # Filter for Spring (jarní) term
+        df_spring = df_grad[df_grad['termin'].astype(str).str.contains('1|jarní|radny|jaro', case=False, na=False)]
+        if df_spring.empty:
+            df_spring = df_grad
 
-        # 2. VÝPOČET VÁŽENÉHO PRŮMĚRU (SPRÁVNÁ METODA)
+        # 2. CALCULATE WEIGHTED AVERAGES
         trend_data = []
         
-        for rok, group in df_jarni.groupby('rok'):
-            # Český jazyk
-            cj_valid = group.dropna(subset=['cesky_jazyk_prumerny_pct_skor', 'cesky_jazyk_konali'])
-            if cj_valid['cesky_jazyk_konali'].sum() > 0:
-                cj_prumer = (cj_valid['cesky_jazyk_prumerny_pct_skor'] * cj_valid['cesky_jazyk_konali']).sum() / cj_valid['cesky_jazyk_konali'].sum()
+        for year, group in df_spring.groupby('rok'):
+            # Czech Language
+            cz_valid = group.dropna(subset=['cesky_jazyk_prumerny_pct_skor', 'cesky_jazyk_konali'])
+            if cz_valid['cesky_jazyk_konali'].sum() > 0:
+                cz_avg = (cz_valid['cesky_jazyk_prumerny_pct_skor'] * cz_valid['cesky_jazyk_konali']).sum() / cz_valid['cesky_jazyk_konali'].sum()
             else:
-                cj_prumer = None
+                cz_avg = None
                 
-            # Matematika
-            ma_valid = group.dropna(subset=['matematika_prumerny_pct_skor', 'matematika_konali'])
-            if ma_valid['matematika_konali'].sum() > 0:
-                ma_prumer = (ma_valid['matematika_prumerny_pct_skor'] * ma_valid['matematika_konali']).sum() / ma_valid['matematika_konali'].sum()
+            # Mathematics
+            math_valid = group.dropna(subset=['matematika_prumerny_pct_skor', 'matematika_konali'])
+            if math_valid['matematika_konali'].sum() > 0:
+                math_avg = (math_valid['matematika_prumerny_pct_skor'] * math_valid['matematika_konali']).sum() / math_valid['matematika_konali'].sum()
             else:
-                ma_prumer = None
+                math_avg = None
                 
             trend_data.append({
-                'rok': int(rok),
-                'cj_prumer': cj_prumer,
-                'ma_prumer': ma_prumer
+                'rok': int(year),
+                'cj_prumer': cz_avg,
+                'ma_prumer': math_avg
             })
 
-        # Vytvoříme finální tabulku a seřadíme podle roku
+        # Create final dataframe and sort by year
         trend_df = pd.DataFrame(trend_data).dropna().sort_values('rok')
         
         return trend_df.round(1).to_dict(orient='records')
         
     except Exception as e:
-        print(f"Chyba v maturitním endpointu: {e}")
+        print(f"Error in graduation trend endpoint: {e}")
         return []
 
 
-# # Tady doplň REDIZO školy, kterou máš teď na obrazovce (např. '600005542')
-# hledane_redizo = '600006000' 
+# ==========================================
+# DEBUGGING & TESTING (Commented out)
+# ==========================================
 
-# # Vyfiltrujeme jen tuto školu a rok 2024
-# test_skola = df_prihlasky[(df_prihlasky['REDIZO'] == hledane_redizo) & (df_prihlasky['ROK'] == 2024)]
+# # Add the REDIZO of the school you want to inspect (e.g., '600005542')
+# target_redizo = '600006000' 
 
-# # Vypíšeme si všechny důležité sloupce, abychom našli rozdíl
-# sloupce_k_porovnani = ['OBOR', 'ZAMERENI OBORU', 'FORMA VZDELAVANI', 'DELKA STUDIA', 'KAPACITA', 'PRIHLASKY CELKEM']
+# # Filter for this specific school in the year 2024
+# test_school = df_applications[(df_applications['REDIZO'] == target_redizo) & (df_applications['ROK'] == 2024)]
 
-# print(test_skola[sloupce_k_porovnani])
+# # Print crucial columns to identify discrepancies
+# columns_to_compare = ['OBOR', 'ZAMERENI OBORU', 'FORMA VZDELAVANI', 'DELKA STUDIA', 'KAPACITA', 'PRIHLASKY CELKEM']
+
+# print(test_school[columns_to_compare])

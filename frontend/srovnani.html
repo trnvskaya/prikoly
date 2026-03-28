@@ -48,6 +48,9 @@
                     <a href="srovnani.html" class="text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.3)]">Srovnávač</a>
                 </div>
             </div>
+            <div class="flex items-center gap-4">
+                <span class="font-mono text-[10px] uppercase text-gray-600 border border-gray-800 px-2 py-1 rounded">Aktivní Databáze</span>
+            </div>
         </div>
     </nav>
 
@@ -90,7 +93,11 @@
             
             <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-stretch gap-8 mb-8">
                 <div class="bg-[#0a0a0a] border border-hairline rounded-xl p-8 flex flex-col shadow-lg">
-                    <h2 id="metric-nazev-A" class="text-white font-medium text-xl mb-8 min-h-[56px] tracking-tight leading-snug">Instituce A</h2>
+                    <div class="min-h-[70px] mb-4">
+                        <h2 id="metric-nazev-A" class="text-white font-medium text-xl mb-1 tracking-tight leading-snug">Instituce A</h2>
+                        <a href="#" target="_blank" rel="noopener noreferrer" id="adresa-A" class="text-[11px] text-gray-500 hover:text-indigo-400 hover:underline font-mono block hidden"></a>
+                    </div>
+                    
                     <div class="space-y-8 flex-grow">
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Maturitní úspěšnost</div><div id="metric-A-maturita" class="text-4xl text-white font-light tracking-tight">- %</div></div>
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Index poptávky</div><div id="metric-A-index" class="text-4xl text-indigo-400 font-light font-mono tracking-tight">- x</div></div>
@@ -101,12 +108,23 @@
                     </div>
                 </div>
 
-                <div class="hidden md:flex flex-col items-center justify-center opacity-20 select-none">
-                    <div class="w-[1px] h-full bg-white"></div>
+                <div class="hidden md:flex flex-col items-center justify-center opacity-30 hover:opacity-100 transition-opacity">
+                    <div class="w-[1px] flex-grow bg-white mb-4"></div>
+                    <a href="#" target="_blank" id="mapa-spolecna" class="flex flex-col items-center group cursor-pointer" title="Zobrazit obě školy na mapě">
+                        <div class="bg-[#050505] border border-gray-600 group-hover:border-blue-500 rounded-full p-3 mb-2 transition-colors">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-gray-400 group-hover:text-blue-400"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                        </div>
+                        <span class="text-[10px] font-mono text-gray-400 group-hover:text-blue-400 uppercase tracking-widest text-center leading-tight">Ukázat<br>na mapě</span>
+                    </a>
+                    <div class="w-[1px] flex-grow bg-white mt-4"></div>
                 </div>
 
                 <div class="bg-[#0a0a0a] border border-hairline rounded-xl p-8 flex flex-col shadow-lg">
-                    <h2 id="metric-nazev-B" class="text-white font-medium text-xl mb-8 min-h-[56px] tracking-tight leading-snug">Instituce B</h2>
+                    <div class="min-h-[70px] mb-4">
+                        <h2 id="metric-nazev-B" class="text-white font-medium text-xl mb-1 tracking-tight leading-snug">Instituce B</h2>
+                        <a href="#" target="_blank" rel="noopener noreferrer" id="adresa-B" class="text-[11px] text-gray-500 hover:text-teal-400 hover:underline font-mono block hidden"></a>
+                    </div>
+
                     <div class="space-y-8 flex-grow">
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Maturitní úspěšnost</div><div id="metric-B-maturita" class="text-4xl text-white font-light tracking-tight">- %</div></div>
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Index poptávky</div><div id="metric-B-index" class="text-4xl text-teal-400 font-light font-mono tracking-tight">- x</div></div>
@@ -132,21 +150,36 @@
 
     </main>
 
+    <footer class="border-t border-hairline bg-[#0a0a0a] py-8 mt-auto z-10 relative">
+        <div class="max-w-[1200px] mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4 text-[12px] text-gray-500 font-mono">
+            <div>Data Školství | Bakalářská práce</div>
+            <div class="flex gap-4 items-center">
+                <span>Zdroj dat: DiPSy & CERMAT Open Data</span>
+                <span class="text-gray-700">|</span>
+                <span>Powered by FastAPI & ECharts</span>
+            </div>
+        </div>
+    </footer>
+
     <script>
-        const grafRadar = echarts.init(document.getElementById('graf-radar'));
-        const grafTrend = echarts.init(document.getElementById('graf-trend'));
+        const chartRadar = echarts.init(document.getElementById('graf-radar'));
+        const chartTrend = echarts.init(document.getElementById('graf-trend'));
         
         let dataA = null;
         let dataB = null;
         
-        let nazevA = 'Instituce A';
-        let nazevB = 'Instituce B';
+        let nameA = 'Instituce A';
+        let nameB = 'Instituce B';
+
+        // Tyt proměnné poslouží jako unikátní jména pro grafy, pokud by se školy jmenovaly stejně
+        let graphNameA = 'Instituce A';
+        let graphNameB = 'Instituce B';
 
         const COLOR_A = '#818cf8'; 
         const COLOR_B = '#2dd4bf'; 
         const TEXT_COLOR = '#a1a1aa'; 
 
-        const theme = {
+        const echartTheme = {
             backgroundColor: 'transparent',
             textStyle: { fontFamily: 'JetBrains Mono', color: TEXT_COLOR },
             tooltip: { 
@@ -163,32 +196,51 @@
         let initS1 = urlParams.get('s1');
         let initS2 = urlParams.get('s2');
 
-        async function init() {
+        async function initialize() {
             try {
                 const res = await fetch('http://127.0.0.1:8000/api/seznam_kraju');
-                const kraje = await res.json();
-                const options = '<option value="">-- Vyberte kraj --</option>' + kraje.map(k => `<option value="${k}">${k}</option>`).join('');
+                const regions = await res.json();
+                const options = '<option value="">-- Vyberte kraj --</option>' + regions.map(k => `<option value="${k}">${k}</option>`).join('');
                 document.getElementById('kraj-A').innerHTML = options;
                 document.getElementById('kraj-B').innerHTML = options;
 
-                if(initS1) loadSchoolData('A', initS1, true);
-                if(initS2) loadSchoolData('B', initS2, true);
+                if(initS1) loadSchoolProfile('A', initS1, true);
+                if(initS2) loadSchoolProfile('B', initS2, true);
 
-            } catch (e) { console.error("Chyba API:", e); }
+            } catch (e) { console.error("API Error:", e); }
         }
 
-        async function onKrajChange(side, kraj) {
-            const selectSkola = document.getElementById(`skola-${side}`);
-            if (!kraj) { 
-                selectSkola.disabled = true; selectSkola.innerHTML = '<option value="">Čekám...</option>'; return; 
+        async function loadSchoolsForRegion(side, region) {
+            const selectSchool = document.getElementById(`skola-${side}`);
+            if (!region) { 
+                selectSchool.disabled = true; selectSchool.innerHTML = '<option value="">Čekám...</option>'; return; 
             }
-            selectSkola.disabled = false; selectSkola.innerHTML = '<option value="">Načítám data...</option>';
-            const res = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(kraj)}`);
-            const skoly = await res.json();
-            selectSkola.innerHTML = '<option value="">-- Vyberte instituci --</option>' + skoly.map(s => `<option value="${s.REDIZO}">${s['NAZEV SKOLY']}</option>`).join('');
+            selectSchool.disabled = false; selectSchool.innerHTML = '<option value="">Načítám data...</option>';
+            try {
+                const res = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(region)}`);
+                const schools = await res.json();
+                
+                selectSchool.innerHTML = '<option value="">-- Vyberte instituci --</option>' + 
+                    schools.map(s => {
+                        let name = s['NAZEV SKOLY'] || "Neznámá škola";
+                        let addendum = [];
+                        if (s.OBEC || s.MISTO) addendum.push(s.OBEC || s.MISTO);
+                        if (s.ULICE) addendum.push(s.ULICE);
+                        
+                        if (addendum.length > 0) {
+                            name += ` (${addendum.join(', ')})`;
+                        } else {
+                            name += ` (ID: ${s.REDIZO})`;
+                        }
+                        
+                        return `<option value="${s.REDIZO}">${name}</option>`;
+                    }).join('');
+            } catch (e) { 
+                console.error("API Error:", e); 
+            }
         }
 
-        async function loadSchoolData(side, redizo, isInit = false) {
+        async function loadSchoolProfile(side, redizo, isInit = false) {
             if (!redizo) return;
             
             if (!isInit) {
@@ -203,15 +255,53 @@
                 const res = await fetch(`http://127.0.0.1:8000/api/skola/detail/${redizo}`);
                 const data = await res.json();
                 
-                let nazev = "Škola";
+                let schoolName = "Škola";
+                let uniqueGraphName = "Škola";
+
                 if(data.zajem && data.zajem.length > 0) {
-                    nazev = data.zajem[0]['NAZEV SKOLY'] || "Vybraná instituce";
+                    const info = data.zajem[0];
+                    schoolName = info['NAZEV SKOLY'] || "Vybraná instituce";
+                    
+                    // Vytvoříme unikátní název pro grafy (Název školy + Město, např. "Gymnázium (Písek)")
+                    let addendum = [];
+                    if (info.OBEC || info.MISTO) addendum.push(info.OBEC || info.MISTO);
+                    if (addendum.length > 0) {
+                        uniqueGraphName = `${schoolName} (${addendum[0]})`;
+                    } else {
+                        uniqueGraphName = `${schoolName} (${info.REDIZO})`;
+                    }
+
+                    if (isInit) {
+                        const region = info.KRAJ || info['KRAJ'];
+                        if (region) {
+                            document.getElementById(`kraj-${side}`).value = region;
+                            await loadSchoolsForRegion(side, region);
+                            document.getElementById(`skola-${side}`).value = redizo;
+                        } else {
+                            const selectSchool = document.getElementById(`skola-${side}`);
+                            selectSchool.innerHTML = `<option value="${redizo}" selected>${uniqueGraphName}</option>`;
+                            selectSchool.disabled = false;
+                        }
+                    }
                 }
                 
-                document.getElementById(`metric-nazev-${side}`).innerText = nazev; 
+                document.getElementById(`metric-nazev-${side}`).innerText = schoolName; 
 
-                if (side === 'A') { dataA = data; nazevA = nazev; } 
-                else { dataB = data; nazevB = nazev; }
+                if (side === 'A') { 
+                    dataA = data; 
+                    nameA = schoolName; 
+                    graphNameA = uniqueGraphName;
+                } else { 
+                    dataB = data; 
+                    nameB = schoolName; 
+                    graphNameB = uniqueGraphName;
+                }
+
+                // Pokud by se náhodou obě školy jmenovaly NAPROSTO stejně i s obcí (extrémní případ)
+                if (graphNameA === graphNameB && dataA && dataB) {
+                    graphNameA += " (A)";
+                    graphNameB += " (B)";
+                }
                 
                 checkAndRender();
             } catch (e) { console.error(e); }
@@ -244,14 +334,21 @@
             return { kap, pri, ind, mat, jpz_cj, jpz_ma, rok: maxRokZajem };
         }
 
+        function getAddressString(info, name) {
+            if (!info) return name;
+            if (info.ULICE && info.OBEC) return `${info.ULICE}, ${info.OBEC}`;
+            if (info.OBEC) return info.OBEC;
+            return name;
+        }
+
         function checkAndRender() {
             if (!dataA || !dataB) return; 
             
-            const kontejner = document.getElementById('srovnani-kontejner');
-            if (kontejner.style.display === 'none') {
-                kontejner.style.display = 'block';
-                grafRadar.resize();
-                grafTrend.resize();
+            const container = document.getElementById('srovnani-kontejner');
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                chartRadar.resize();
+                chartTrend.resize();
             }
 
             const metA = extractLatestMetrics(dataA);
@@ -267,24 +364,47 @@
             document.getElementById('metric-B-jpz-cj').innerText = metB.jpz_cj;
             document.getElementById('metric-B-jpz-ma').innerText = metB.jpz_ma;
 
-            // --- RADAR GRAF ---
+            // --- MAPS ---
+            const infoA = dataA.zajem && dataA.zajem.length > 0 ? dataA.zajem[0] : null;
+            const infoB = dataB.zajem && dataB.zajem.length > 0 ? dataB.zajem[0] : null;
+
+            const addressA = getAddressString(infoA, nameA);
+            const addressB = getAddressString(infoB, nameB);
+
+            const linkA = document.getElementById('adresa-A');
+            linkA.innerText = addressA;
+            linkA.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressA)}`;
+            linkA.classList.remove('hidden');
+
+            const linkB = document.getElementById('adresa-B');
+            linkB.innerText = addressB;
+            linkB.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressB)}`;
+            linkB.classList.remove('hidden');
+
+            const sharedMap = document.getElementById('mapa-spolecna');
+            if (sharedMap) {
+                const origin = encodeURIComponent(addressA);
+                const destination = encodeURIComponent(addressB);
+                sharedMap.href = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}`;
+            }
+
+            // --- RADAR CHART ---
             const maxKap = Math.max(metA.kap, metB.kap, 100) * 1.1;
             const maxInd = Math.max(metA.ind, metB.ind, 3) * 1.1;
 
             const radarValsA = [metA.kap, metA.mat, metA.ind, metA.pri];
             const radarValsB = [metB.kap, metB.mat, metB.ind, metB.pri];
 
-            grafRadar.setOption({
-                ...theme,
+            chartRadar.setOption({
+                ...echartTheme,
                 tooltip: {
-                    ...theme.tooltip,
+                    ...echartTheme.tooltip,
                     formatter: function (params) {
                         let res = `<div style="margin-bottom:5px;font-weight:600;">${params.name}</div>`;
                         let indicators = ['Kapacita', 'Úspěšnost MZ', 'Index poptávky', 'Přihlášky'];
                         for (let i = 0; i < params.value.length; i++) {
                             let val = params.value[i];
                             if (typeof val === 'number') {
-                                // Zaokrouhlení
                                 val = (i === 2) ? val.toFixed(2) : val.toFixed(1);
                                 if (i === 1) val += '%';
                             }
@@ -296,7 +416,8 @@
                         return res;
                     }
                 },
-                legend: { data: [nazevA, nazevB], top: 0, left: 'center', orient: 'vertical', textStyle: { color: TEXT_COLOR, fontSize: 13 }, itemGap: 8, icon: 'circle' },
+                // Zde se používají unikátní jména graphNameA a graphNameB
+                legend: { data: [graphNameA, graphNameB], top: 0, left: 'center', orient: 'vertical', textStyle: { color: TEXT_COLOR, fontSize: 13 }, itemGap: 8, icon: 'circle' },
                 radar: {
                     indicator: [
                         { name: 'Kapacita', max: maxKap },
@@ -317,40 +438,40 @@
                     symbol: 'circle', symbolSize: 6,
                     lineStyle: { width: 2 },
                     data: [
-                        { value: radarValsA, name: nazevA, itemStyle: { color: COLOR_A }, areaStyle: { color: 'rgba(129, 140, 248, 0.15)' } },
-                        { value: radarValsB, name: nazevB, itemStyle: { color: COLOR_B }, areaStyle: { color: 'rgba(45, 212, 191, 0.15)' } }
+                        { value: radarValsA, name: graphNameA, itemStyle: { color: COLOR_A }, areaStyle: { color: 'rgba(129, 140, 248, 0.15)' } },
+                        { value: radarValsB, name: graphNameB, itemStyle: { color: COLOR_B }, areaStyle: { color: 'rgba(45, 212, 191, 0.15)' } }
                     ]
                 }]
             });
 
-            // --- TREND GRAF ---
-            let rokySet = new Set();
-            const aggr = (data) => {
+            // --- TREND CHART ---
+            let yearsSet = new Set();
+            const aggregateData = (data) => {
                 let res = {};
                 data.zajem.forEach(d => {
-                    let r = d.ROK; rokySet.add(r);
+                    let r = d.ROK; yearsSet.add(r);
                     if(!res[r]) { res[r] = { sum: 0, count: 0 }; }
                     res[r].sum += parseFloat(d['INDEX POPTAVKY']) || 0;
                     res[r].count += 1;
                 });
                 return res;
             };
-            const aTrend = aggr(dataA);
-            const bTrend = aggr(dataB);
+            const trendA = aggregateData(dataA);
+            const trendB = aggregateData(dataB);
             
-            const rokyArr = Array.from(rokySet).sort();
-            const sDataA = rokyArr.map(r => aTrend[r] ? parseFloat((aTrend[r].sum / aTrend[r].count).toFixed(2)) : 0);
-            const sDataB = rokyArr.map(r => bTrend[r] ? parseFloat((bTrend[r].sum / bTrend[r].count).toFixed(2)) : 0);
+            const yearsArr = Array.from(yearsSet).sort();
+            const seriesDataA = yearsArr.map(r => trendA[r] ? parseFloat((trendA[r].sum / trendA[r].count).toFixed(2)) : 0);
+            const seriesDataB = yearsArr.map(r => trendB[r] ? parseFloat((trendB[r].sum / trendB[r].count).toFixed(2)) : 0);
 
-            const absolutniMax = Math.max(...sDataA, ...sDataB, 3) * 1.1;
-            const yMaxTrend = Math.ceil(absolutniMax * 2) / 2;
+            const absoluteMax = Math.max(...seriesDataA, ...seriesDataB, 3) * 1.1;
+            const yMaxTrend = Math.ceil(absoluteMax * 2) / 2;
 
-            grafTrend.setOption({
-                ...theme,
-                tooltip: { ...theme.tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
-                legend: { data: [nazevA, nazevB], top: 0, left: 'center', orient: 'vertical', textStyle: { color: TEXT_COLOR, fontSize: 13 }, itemGap: 8, icon: 'circle' },
+            chartTrend.setOption({
+                ...echartTheme,
+                tooltip: { ...echartTheme.tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+                legend: { data: [graphNameA, graphNameB], top: 0, left: 'center', orient: 'vertical', textStyle: { color: TEXT_COLOR, fontSize: 13 }, itemGap: 8, icon: 'circle' },
                 grid: { left: '8%', right: '5%', bottom: '10%', top: '25%', containLabel: true },
-                xAxis: { type: 'category', data: rokyArr, axisLine: { lineStyle: { color: '#27272a' } }, axisLabel: { color: '#a1a1aa', fontSize: 13, margin: 16 } },
+                xAxis: { type: 'category', data: yearsArr, axisLine: { lineStyle: { color: '#27272a' } }, axisLabel: { color: '#a1a1aa', fontSize: 13, margin: 16 } },
                 yAxis: { 
                     type: 'value', 
                     splitLine: { lineStyle: { color: '#18181b', type: 'dashed' } }, 
@@ -358,25 +479,25 @@
                     max: yMaxTrend 
                 },
                 series: [
-                    { name: nazevA, type: 'bar', data: sDataA, itemStyle: { color: COLOR_A, borderRadius: [4,4,0,0] }, barWidth: '30%', barGap: '20%' },
-                    { name: nazevB, type: 'bar', data: sDataB, itemStyle: { color: COLOR_B, borderRadius: [4,4,0,0] }, barWidth: '30%' }
+                    { name: graphNameA, type: 'bar', data: seriesDataA, itemStyle: { color: COLOR_A, borderRadius: [4,4,0,0] }, barWidth: '30%', barGap: '20%' },
+                    { name: graphNameB, type: 'bar', data: seriesDataB, itemStyle: { color: COLOR_B, borderRadius: [4,4,0,0] }, barWidth: '30%' }
                 ]
             });
         }
 
-        document.getElementById('kraj-A').addEventListener('change', e => onKrajChange('A', e.target.value));
-        document.getElementById('kraj-B').addEventListener('change', e => onKrajChange('B', e.target.value));
-        document.getElementById('skola-A').addEventListener('change', e => loadSchoolData('A', e.target.value));
-        document.getElementById('skola-B').addEventListener('change', e => loadSchoolData('B', e.target.value));
+        document.getElementById('kraj-A').addEventListener('change', e => loadSchoolsForRegion('A', e.target.value));
+        document.getElementById('kraj-B').addEventListener('change', e => loadSchoolsForRegion('B', e.target.value));
+        document.getElementById('skola-A').addEventListener('change', e => loadSchoolProfile('A', e.target.value));
+        document.getElementById('skola-B').addEventListener('change', e => loadSchoolProfile('B', e.target.value));
         
         window.addEventListener('resize', () => { 
             if(document.getElementById('srovnani-kontejner').style.display !== 'none') {
-                grafRadar.resize(); 
-                grafTrend.resize(); 
+                chartRadar.resize(); 
+                chartTrend.resize(); 
             }
         });
 
-        init();
+        initialize();
     </script>
 </body>
 </html>

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Položková data | Data Školství</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        html {
+            overflow-y: scroll;
+        }
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #050505; 
+            color: #ededed;
+        }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .text-glow {
+            color: #93c5fd;
+            text-shadow: 0 0 24px rgba(147, 197, 253, 0.4);
+        }
+        .border-hairline { border-color: rgba(255, 255, 255, 0.08); }
+        
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 0.7rem center;
+            background-size: 1em;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-blue-500/30 selection:text-blue-200 min-h-screen flex flex-col">
+
+    <nav class="border-b border-hairline bg-[#050505]/80 backdrop-blur-md sticky top-0 z-50">
+    <div class="max-w-[1200px] mx-auto px-6 h-16 flex justify-between items-center">
+        <div class="flex items-center gap-8">
+            <div class="text-lg font-semibold tracking-tight text-white flex items-center gap-2">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-blue-400"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                Data Školství
+            </div>
+            <div class="hidden md:flex space-x-6 text-[13px] font-medium text-gray-400">
+                <a href="index.html" class="hover:text-white transition-colors">Dashboard</a>
+                <a href="skoly.html" class="hover:text-white transition-colors">Průzkumník škol</a>
+                <a href="ulohy.html" class="text-white">Položková data</a>
+                <a href="srovnani.html" class="hover:text-white transition-colors">Srovnávač</a>
+            </div>
+        </div>
+    </div>
+</nav>
+
+    <main class="max-w-[1200px] mx-auto w-full px-6 pt-12 pb-20 flex-grow">
+        
+        <div class="mb-10">
+            <h1 class="text-3xl font-semibold tracking-tight text-white mb-2">Analýza obtížnosti úloh</h1>
+            <p class="text-[15px] text-gray-400 font-light tracking-wide">Přesný průzkumník položkových dat. Filtrujte a řaďte úlohy podle svých potřeb.</p>
+        </div>
+
+        <div class="bg-[#0a0a0a] border border-hairline rounded-xl p-6 shadow-2xl flex flex-wrap gap-4 items-end mb-8">
+            <div class="w-full sm:w-auto">
+                <label class="block text-[11px] font-mono text-gray-500 uppercase tracking-widest mb-2">Zkouška</label>
+                <select id="filter-exam" class="bg-[#050505] border border-hairline rounded-[4px] p-2.5 text-[13px] text-gray-200 outline-none focus:border-gray-500 w-full sm:w-32 hover:bg-[#111] transition-colors cursor-pointer">
+                    <option value="JPZ">Přijímačky</option>
+                    <option value="MZ">Maturita</option>
+                </select>
+            </div>
+            <div class="w-full sm:w-auto">
+                <label class="block text-[11px] font-mono text-gray-500 uppercase tracking-widest mb-2">Předmět</label>
+                <select id="filter-subject" class="bg-[#050505] border border-hairline rounded-[4px] p-2.5 text-[13px] text-gray-200 outline-none focus:border-gray-500 w-full sm:w-32 hover:bg-[#111] transition-colors cursor-pointer">
+                    <option value="MA">Matematika</option>
+                    <option value="CJ">Český jazyk</option>
+                </select>
+            </div>
+            <div class="w-full sm:w-auto">
+                <label class="block text-[11px] font-mono text-gray-500 uppercase tracking-widest mb-2">Rok</label>
+                <select id="filter-year" class="bg-[#050505] border border-hairline rounded-[4px] p-2.5 text-[13px] text-gray-200 outline-none focus:border-gray-500 w-full sm:w-28 hover:bg-[#111] transition-colors cursor-pointer">
+                    <option value="2025">2025</option>
+                    <option value="2024">2024</option>
+                    <option value="2023">2023</option>
+                    <option value="2022">2022</option>
+                    <option value="2021">2021</option>
+                    <option value="2020">2020</option>
+                </select>
+            </div>
+            <div class="w-full sm:w-auto">
+                <label class="block text-[11px] font-mono text-gray-500 uppercase tracking-widest mb-2">Typ školy (JPZ)</label>
+                <select id="filter-length" class="bg-[#050505] border border-hairline rounded-[4px] p-2.5 text-[13px] text-gray-200 outline-none focus:border-gray-500 w-full sm:w-36 hover:bg-[#111] transition-colors cursor-pointer">
+                    <option value="">Všechny typy</option>
+                    <option value="4">4leté obory</option>
+                    <option value="6">6letá gymnázia</option>
+                    <option value="8">8letá gymnázia</option>
+                </select>
+            </div>
+            <div class="w-full sm:w-auto">
+                <label class="block text-[11px] font-mono text-gray-500 uppercase tracking-widest mb-2">Termín</label>
+                <select id="filter-term" class="bg-[#050505] border border-hairline rounded-[4px] p-2.5 text-[13px] text-gray-200 outline-none focus:border-gray-500 w-full sm:w-40 hover:bg-[#111] transition-colors cursor-pointer">
+                    <option value="">Všechny termíny</option>
+                    <option value="1">1. termín (řádný/A)</option>
+                    <option value="2">2. termín (náhr./B)</option>
+                </select>
+            </div>
+            
+            <div class="w-full sm:w-auto sm:ml-auto">
+                <label class="block text-[11px] font-mono text-blue-400 uppercase tracking-widest mb-2">Řazení</label>
+                <select id="filter-sort" class="bg-blue-900/10 border border-blue-500/30 rounded-[4px] p-2.5 text-[13px] text-blue-100 outline-none focus:border-blue-400 w-full sm:w-56 hover:bg-blue-900/20 transition-colors cursor-pointer font-medium">
+                    <option value="hardest" class="bg-[#0a0a0a]">Od nejtěžšího (nejnižší %)</option>
+                    <option value="easiest" class="bg-[#0a0a0a]">Od nejlehčího (nejvyšší %)</option>
+                    <option value="number" class="bg-[#0a0a0a]">Podle čísla zadání (1, 2...)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="bg-[#050505] border border-hairline rounded-xl overflow-hidden shadow-2xl">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-[#0a0a0a] border-b border-hairline text-[11px] uppercase tracking-widest text-gray-500 font-mono">
+                        <th class="p-4 font-medium">Rok</th>
+                        <th class="p-4 font-medium">Test / Termín</th>
+                        <th class="p-4 font-medium">Číslo úlohy</th>
+                        <th class="p-4 font-medium w-1/2">Úspěšnost (Průchodnost)</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body" class="divide-y divide-white/5">
+                    <tr><td colspan="4" class="p-12 text-center text-gray-600 font-mono text-[13px] animate-pulse">NAČÍTÁM DATA...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer class="border-t border-hairline bg-[#0a0a0a] py-8 mt-auto z-10 relative">
+        <div class="max-w-[1200px] mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4 text-[12px] text-gray-500 font-mono">
+            <div>Data Školství | Bakalářská práce</div>
+            <div class="flex gap-4 items-center">
+                <span>Zdroj dat: DiPSy & CERMAT Open Data</span>
+                <span class="text-gray-700">|</span>
+                <span>Powered by FastAPI & ECharts</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function loadFiltersFromURL() {
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            if (urlParams.has('exam')) document.getElementById('filter-exam').value = urlParams.get('exam');
+            if (urlParams.has('subject')) document.getElementById('filter-subject').value = urlParams.get('subject');
+            if (urlParams.has('year')) document.getElementById('filter-year').value = urlParams.get('year');
+            if (urlParams.has('length')) document.getElementById('filter-length').value = urlParams.get('length');
+            if (urlParams.has('term')) document.getElementById('filter-term').value = urlParams.get('term');
+            if (urlParams.has('sort')) document.getElementById('filter-sort').value = urlParams.get('sort');
+        }
+
+        function saveFiltersToURL() {
+            const exam = document.getElementById('filter-exam').value;
+            const subject = document.getElementById('filter-subject').value;
+            const year = document.getElementById('filter-year').value;
+            const length = document.getElementById('filter-length').value;
+            const term = document.getElementById('filter-term').value;
+            const sortOrder = document.getElementById('filter-sort').value;
+
+            const newUrl = new URL(window.location);
+            newUrl.searchParams.set('exam', exam);
+            newUrl.searchParams.set('subject', subject);
+            newUrl.searchParams.set('year', year);
+            newUrl.searchParams.set('length', length);
+            newUrl.searchParams.set('term', term);
+            newUrl.searchParams.set('sort', sortOrder);
+            
+            window.history.replaceState({}, '', newUrl);
+        }
+
+        async function fetchTasks() {
+            saveFiltersToURL();
+
+            const exam = document.getElementById('filter-exam').value;
+            const subject = document.getElementById('filter-subject').value;
+            const year = document.getElementById('filter-year').value;
+            const length = document.getElementById('filter-length').value;
+            const term = document.getElementById('filter-term').value;
+            const sortOrder = document.getElementById('filter-sort').value;
+            const tbody = document.getElementById('table-body');
+
+            const lengthSelect = document.getElementById('filter-length');
+            if (exam === 'MZ') {
+                lengthSelect.parentElement.style.opacity = '0.3';
+                lengthSelect.disabled = true;
+            } else {
+                lengthSelect.parentElement.style.opacity = '1';
+                lengthSelect.disabled = false;
+            }
+
+            tbody.innerHTML = '<tr><td colspan="4" class="p-12 text-center text-gray-600 font-mono text-[13px] animate-pulse">ZPRACOVÁVÁM DATA...</td></tr>';
+
+            try {
+                let url = `http://127.0.0.1:8000/api/ulohy/analyza?zkouska=${exam}&predmet=${subject}`;
+                if (year !== "") url += `&rok=${year}`;
+                if (term !== "") url += `&termin=${term}`;
+                if (exam === 'JPZ' && length !== "") url += `&delka_studia=${length}`;
+
+                const response = await fetch(url);
+                let data = await response.json();
+
+                if (data.detail || data.error) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="p-12 text-center text-red-400 font-mono text-[13px]">${data.error || "CHYBNÉ PARAMETRY"}</td></tr>`;
+                    return;
+                }
+
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="p-12 text-center text-gray-500 font-mono text-[13px]">PRO TENTO VÝBĚR NEBYLY NALEZENY ŽÁDNÉ ÚLOHY</td></tr>';
+                    return;
+                }
+
+                if (sortOrder === 'easiest') {
+                    data.sort((a, b) => b.uspesnost - a.uspesnost);
+                } else if (sortOrder === 'number') {
+                    data.sort((a, b) => String(a.id_ulohy).localeCompare(String(b.id_ulohy), undefined, {numeric: true, sensitivity: 'base'}));
+                } else {
+                    data.sort((a, b) => a.uspesnost - b.uspesnost);
+                }
+
+                tbody.innerHTML = '';
+                
+                data.forEach(task => {
+                    let colorClass = 'bg-emerald-500'; 
+                    let textColorClass = 'text-emerald-400';
+                    if (task.uspesnost < 60) { colorClass = 'bg-amber-400'; textColorClass = 'text-amber-400'; }
+                    if (task.uspesnost < 30) { colorClass = 'bg-red-500'; textColorClass = 'text-red-400'; }
+
+                    const termText = task.termin.length > 20 ? task.termin.substring(0, 20) + "..." : task.termin;
+
+                    const row = `
+                        <tr class="hover:bg-[#0a0a0a] transition-colors group">
+                            <td class="p-4 font-medium text-gray-300 text-[14px]">${task.rok}</td>
+                            <td class="p-4 text-gray-500 text-[13px] truncate max-w-[150px]" title="${task.termin}">${termText}</td>
+                            <td class="p-4 font-mono text-blue-400 text-lg group-hover:text-blue-300 transition-colors">${task.id_ulohy}</td>
+                            <td class="p-4">
+                                <div class="flex items-center gap-4">
+                                    <span class="w-16 text-right font-mono text-[13px] ${textColorClass}">${task.uspesnost.toFixed(1)}%</span>
+                                    <div class="flex-1 h-1.5 bg-gray-900 rounded-full overflow-hidden">
+                                        <div class="h-full ${colorClass} rounded-full opacity-90" style="width: ${task.uspesnost}%"></div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    tbody.insertAdjacentHTML('beforeend', row);
+                });
+
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                tbody.innerHTML = '<tr><td colspan="4" class="p-12 text-center text-red-500 font-mono text-[13px]">CHYBA PŘIPOJENÍ K SERVERU (API)</td></tr>';
+            }
+        }
+        
+        document.getElementById('filter-exam').addEventListener('change', fetchTasks);
+        document.getElementById('filter-subject').addEventListener('change', fetchTasks);
+        document.getElementById('filter-year').addEventListener('change', fetchTasks);
+        document.getElementById('filter-length').addEventListener('change', fetchTasks);
+        document.getElementById('filter-term').addEventListener('change', fetchTasks);
+        document.getElementById('filter-sort').addEventListener('change', fetchTasks);
+        
+        loadFiltersFromURL();
+        fetchTasks();
+    </script>
+</body>
+</html>

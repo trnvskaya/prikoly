@@ -152,11 +152,11 @@
     </div>
 
     <script>
-        async function nakresliGrafTrendu() {
-            const platno = document.getElementById('maturita-trend-graf');
-            const mujGraf = echarts.init(platno);
+        async function drawTrendChart() {
+            const canvas = document.getElementById('maturita-trend-graf');
+            const myChart = echarts.init(canvas);
 
-            mujGraf.showLoading({
+            myChart.showLoading({
                 text: 'FETCHING DATA...',
                 color: '#fff',
                 textColor: '#666',
@@ -168,13 +168,13 @@
                 const response = await fetch('http://127.0.0.1:8000/api/maturita/trend');
                 const data = await response.json();
 
-                const roky = data.map(d => d.rok);
-                const prumerCj = data.map(d => d.cj_prumer);
-                const prumerMa = data.map(d => d.ma_prumer);
+                const years = data.map(d => d.rok);
+                const avgCz = data.map(d => d.cj_prumer);
+                const avgMath = data.map(d => d.ma_prumer);
 
-                mujGraf.hideLoading();
+                myChart.hideLoading();
 
-                const nastaveni = {
+                const chartOptions = {
                     backgroundColor: 'transparent',
                     tooltip: {
                         trigger: 'axis',
@@ -195,7 +195,7 @@
                     grid: { left: '1%', right: '2%', bottom: '0%', top: '15%', containLabel: true },
                     xAxis: {
                         type: 'category',
-                        data: roky,
+                        data: years,
                         boundaryGap: false,
                         axisLine: { lineStyle: { color: '#222' } },
                         axisLabel: { color: '#666', fontFamily: 'JetBrains Mono', margin: 15 }
@@ -213,7 +213,7 @@
                             type: 'line',
                             smooth: true,
                             showSymbol: false,
-                            data: prumerCj,
+                            data: avgCz,
                             lineStyle: { width: 2, color: '#93c5fd' }, 
                             itemStyle: { color: '#93c5fd' }
                         },
@@ -222,23 +222,23 @@
                             type: 'line',
                             smooth: true,
                             showSymbol: false,
-                            data: prumerMa,
+                            data: avgMath,
                             lineStyle: { width: 2, color: '#4b5563' }, 
                             itemStyle: { color: '#4b5563' }
                         }
                     ]
                 };
 
-                mujGraf.setOption(nastaveni);
-                window.addEventListener('resize', () => mujGraf.resize());
+                myChart.setOption(chartOptions);
+                window.addEventListener('resize', () => myChart.resize());
 
             } catch (error) {
                 console.error("Chyba:", error);
-                mujGraf.hideLoading();
+                myChart.hideLoading();
             }
         }
 
-        nakresliGrafTrendu();
+        drawTrendChart();
     </script>
 </body>
 </html>
