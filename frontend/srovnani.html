@@ -61,7 +61,7 @@
             <p class="text-[14px] text-gray-500 font-mono">Head-to-head porovnání výkonnostních a kapacitních metrik</p>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16 relative z-10">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16 relative z-30">
             <div class="space-y-4">
                 <div class="flex items-center gap-3 mb-2">
                     <div class="w-3 h-3 rounded-full bg-indigo-400"></div>
@@ -70,9 +70,23 @@
                 <select id="kraj-A" class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-300 outline-none focus:border-indigo-500 transition-colors cursor-pointer hover:bg-[#111]">
                     <option value="">Načítám kraje...</option>
                 </select>
-                <select id="skola-A" disabled class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-500 outline-none focus:border-indigo-500 transition-colors cursor-pointer disabled:opacity-50 hover:bg-[#111]">
-                    <option value="">Čekám na výběr kraje...</option>
-                </select>
+
+                <div class="relative">
+                    <button type="button" id="btn-skola-A" disabled 
+                            class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[11.5px] leading-tight outline-none focus:border-indigo-500 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-between items-center text-gray-500 text-left hover:bg-[#111]">
+                        <span id="text-skola-A" class="pr-4 line-clamp-2">Čekám na výběr kraje...</span>
+                        <svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='#666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class="flex-shrink-0"><polyline points='6 9 12 15 18 9'></polyline></svg>
+                    </button>
+                    
+                    <div id="dropdown-skola-A" class="hidden absolute z-50 w-full mt-1 bg-[#0a0a0a] border border-gray-700 rounded-[6px] shadow-[0_10px_40px_rgba(0,0,0,0.8)] flex-col max-h-[300px]">
+                        <div class="p-2 border-b border-gray-800 bg-[#050505] sticky top-0 z-10">
+                            <input type="text" id="search-skola-A" autocomplete="off" placeholder="Hledejte (např. technická)..." 
+                                   class="w-full bg-[#111] border border-gray-800 rounded-[4px] p-2 text-[13px] text-gray-200 outline-none focus:border-indigo-500 transition-colors">
+                        </div>
+                        <div id="options-skola-A" class="overflow-y-auto flex-grow bg-[#0a0a0a]">
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="space-y-4">
@@ -83,9 +97,23 @@
                 <select id="kraj-B" class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-300 outline-none focus:border-teal-500 transition-colors cursor-pointer hover:bg-[#111]">
                     <option value="">Načítám kraje...</option>
                 </select>
-                <select id="skola-B" disabled class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[14px] text-gray-500 outline-none focus:border-teal-500 transition-colors cursor-pointer disabled:opacity-50 hover:bg-[#111]">
-                    <option value="">Čekám na výběr kraje...</option>
-                </select>
+
+                <div class="relative">
+                    <button type="button" id="btn-skola-B" disabled 
+                            class="w-full bg-[#0a0a0a] border border-hairline rounded-[6px] p-3 text-[11.5px] leading-tight outline-none focus:border-teal-500 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-between items-center text-gray-500 text-left hover:bg-[#111]">
+                        <span id="text-skola-B" class="pr-4 line-clamp-2">Čekám na výběr kraje...</span>
+                        <svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='#666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class="flex-shrink-0"><polyline points='6 9 12 15 18 9'></polyline></svg>
+                    </button>
+                    
+                    <div id="dropdown-skola-B" class="hidden absolute z-50 w-full mt-1 bg-[#0a0a0a] border border-gray-700 rounded-[6px] shadow-[0_10px_40px_rgba(0,0,0,0.8)] flex-col max-h-[300px]">
+                        <div class="p-2 border-b border-gray-800 bg-[#050505] sticky top-0 z-10">
+                            <input type="text" id="search-skola-B" autocomplete="off" placeholder="Hledejte (např. technická)..." 
+                                   class="w-full bg-[#111] border border-gray-800 rounded-[4px] p-2 text-[13px] text-gray-200 outline-none focus:border-teal-500 transition-colors">
+                        </div>
+                        <div id="options-skola-B" class="overflow-y-auto flex-grow bg-[#0a0a0a]">
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -170,8 +198,6 @@
         
         let nameA = 'Instituce A';
         let nameB = 'Instituce B';
-
-        // Tyt proměnné poslouží jako unikátní jména pro grafy, pokud by se školy jmenovaly stejně
         let graphNameA = 'Instituce A';
         let graphNameB = 'Instituce B';
 
@@ -196,7 +222,98 @@
         let initS1 = urlParams.get('s1');
         let initS2 = urlParams.get('s2');
 
+        // State pro vyhledávače
+        const stateData = {
+            'A': { schools: [] },
+            'B': { schools: [] }
+        };
+
+        function setupDropdown(side) {
+            const btn = document.getElementById(`btn-skola-${side}`);
+            const dropdown = document.getElementById(`dropdown-skola-${side}`);
+            const search = document.getElementById(`search-skola-${side}`);
+
+            btn.addEventListener('click', () => {
+                if(btn.disabled) return;
+                const isHidden = dropdown.classList.contains('hidden');
+                if (isHidden) {
+                    dropdown.classList.remove('hidden');
+                    dropdown.classList.add('flex');
+                    search.value = '';
+                    renderOptionsList(side, stateData[side].schools);
+                    search.focus();
+                } else {
+                    closeDropdown(side);
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!btn.contains(e.target) && !dropdown.contains(e.target)) {
+                    closeDropdown(side);
+                }
+            });
+
+            search.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase().trim();
+                const filtered = stateData[side].schools.filter(s => {
+                    const n = (s['NAZEV SKOLY'] || "").toLowerCase();
+                    const r = (s.REDIZO || "").toLowerCase();
+                    const o = (s.OBEC || s.MISTO || "").toLowerCase();
+                    return n.includes(term) || r.includes(term) || o.includes(term);
+                });
+                renderOptionsList(side, filtered);
+            });
+        }
+
+        function closeDropdown(side) {
+            const dropdown = document.getElementById(`dropdown-skola-${side}`);
+            dropdown.classList.add('hidden');
+            dropdown.classList.remove('flex');
+        }
+
+        function renderOptionsList(side, schools) {
+            const container = document.getElementById(`options-skola-${side}`);
+            if (schools.length === 0) {
+                container.innerHTML = '<div class="p-3 text-[13px] text-gray-500 text-center italic">Nenalezeny žádné instituce.</div>';
+                return;
+            }
+            
+            container.innerHTML = schools.map(s => {
+                let name = s['NAZEV SKOLY'] || "Neznámá škola";
+                let addendum = [];
+                if (s.OBEC || s.MISTO) addendum.push(s.OBEC || s.MISTO);
+                if (s.ULICE) addendum.push(s.ULICE);
+                
+                let displayName = name;
+                if (addendum.length > 0) {
+                    displayName += ` (${addendum.join(', ')})`;
+                } else {
+                    displayName += ` (ID: ${s.REDIZO})`;
+                }
+                
+                const safeName = displayName.replace(/'/g, "\\'");
+                
+                return `<div class="p-2.5 text-[11.5px] leading-snug text-gray-300 hover:bg-[#1a1a1a] hover:text-white cursor-pointer border-b border-hairline last:border-0 transition-colors" 
+                             title="${displayName}"
+                             onclick="onSelectSchool('${side}', '${s.REDIZO}', '${safeName}')">
+                            ${displayName}
+                        </div>`;
+            }).join('');
+        }
+
+        window.onSelectSchool = function(side, redizo, name) {
+            const textSpan = document.getElementById(`text-skola-${side}`);
+            textSpan.innerText = name;
+            textSpan.classList.remove('text-gray-500');
+            textSpan.classList.add('text-gray-200');
+            closeDropdown(side);
+            loadSchoolProfile(side, redizo, false);
+        };
+
         async function initialize() {
+            setupDropdown('A');
+            setupDropdown('B');
+
             try {
                 const res = await fetch('http://127.0.0.1:8000/api/seznam_kraju');
                 const regions = await res.json();
@@ -211,30 +328,29 @@
         }
 
         async function loadSchoolsForRegion(side, region) {
-            const selectSchool = document.getElementById(`skola-${side}`);
+            const btn = document.getElementById(`btn-skola-${side}`);
+            const textSpan = document.getElementById(`text-skola-${side}`);
+
             if (!region) { 
-                selectSchool.disabled = true; selectSchool.innerHTML = '<option value="">Čekám...</option>'; return; 
+                btn.disabled = true; 
+                textSpan.innerText = 'Čekám na výběr kraje...';
+                textSpan.classList.add('text-gray-500');
+                textSpan.classList.remove('text-gray-200');
+                stateData[side].schools = []; 
+                return; 
             }
-            selectSchool.disabled = false; selectSchool.innerHTML = '<option value="">Načítám data...</option>';
+
             try {
-                const res = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(region)}`);
-                const schools = await res.json();
+                btn.disabled = true;
+                textSpan.innerText = 'NAČÍTÁM DATA...';
+                textSpan.classList.add('text-gray-500');
                 
-                selectSchool.innerHTML = '<option value="">-- Vyberte instituci --</option>' + 
-                    schools.map(s => {
-                        let name = s['NAZEV SKOLY'] || "Neznámá škola";
-                        let addendum = [];
-                        if (s.OBEC || s.MISTO) addendum.push(s.OBEC || s.MISTO);
-                        if (s.ULICE) addendum.push(s.ULICE);
-                        
-                        if (addendum.length > 0) {
-                            name += ` (${addendum.join(', ')})`;
-                        } else {
-                            name += ` (ID: ${s.REDIZO})`;
-                        }
-                        
-                        return `<option value="${s.REDIZO}">${name}</option>`;
-                    }).join('');
+                const res = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(region)}`);
+                stateData[side].schools = await res.json();
+                
+                btn.disabled = false;
+                textSpan.innerText = '-- Vyberte instituci --';
+                
             } catch (e) { 
                 console.error("API Error:", e); 
             }
@@ -262,9 +378,17 @@
                     const info = data.zajem[0];
                     schoolName = info['NAZEV SKOLY'] || "Vybraná instituce";
                     
-                    // Vytvoříme unikátní název pro grafy (Název školy + Město, např. "Gymnázium (Písek)")
                     let addendum = [];
                     if (info.OBEC || info.MISTO) addendum.push(info.OBEC || info.MISTO);
+                    if (info.ULICE) addendum.push(info.ULICE);
+
+                    let fullDisplayName = schoolName;
+                    if (addendum.length > 0) {
+                        fullDisplayName += ` (${addendum.join(', ')})`;
+                    } else {
+                        fullDisplayName += ` (ID: ${info.REDIZO})`;
+                    }
+
                     if (addendum.length > 0) {
                         uniqueGraphName = `${schoolName} (${addendum[0]})`;
                     } else {
@@ -276,11 +400,18 @@
                         if (region) {
                             document.getElementById(`kraj-${side}`).value = region;
                             await loadSchoolsForRegion(side, region);
-                            document.getElementById(`skola-${side}`).value = redizo;
+                            
+                            const textSpan = document.getElementById(`text-skola-${side}`);
+                            textSpan.innerText = fullDisplayName;
+                            textSpan.classList.remove('text-gray-500');
+                            textSpan.classList.add('text-gray-200');
                         } else {
-                            const selectSchool = document.getElementById(`skola-${side}`);
-                            selectSchool.innerHTML = `<option value="${redizo}" selected>${uniqueGraphName}</option>`;
-                            selectSchool.disabled = false;
+                            const btn = document.getElementById(`btn-skola-${side}`);
+                            const textSpan = document.getElementById(`text-skola-${side}`);
+                            btn.disabled = false;
+                            textSpan.innerText = fullDisplayName;
+                            textSpan.classList.remove('text-gray-500');
+                            textSpan.classList.add('text-gray-200');
                         }
                     }
                 }
@@ -297,7 +428,6 @@
                     graphNameB = uniqueGraphName;
                 }
 
-                // Pokud by se náhodou obě školy jmenovaly NAPROSTO stejně i s obcí (extrémní případ)
                 if (graphNameA === graphNameB && dataA && dataB) {
                     graphNameA += " (A)";
                     graphNameB += " (B)";
@@ -364,7 +494,6 @@
             document.getElementById('metric-B-jpz-cj').innerText = metB.jpz_cj;
             document.getElementById('metric-B-jpz-ma').innerText = metB.jpz_ma;
 
-            // --- MAPS ---
             const infoA = dataA.zajem && dataA.zajem.length > 0 ? dataA.zajem[0] : null;
             const infoB = dataB.zajem && dataB.zajem.length > 0 ? dataB.zajem[0] : null;
 
@@ -388,7 +517,6 @@
                 sharedMap.href = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}`;
             }
 
-            // --- RADAR CHART ---
             const maxKap = Math.max(metA.kap, metB.kap, 100) * 1.1;
             const maxInd = Math.max(metA.ind, metB.ind, 3) * 1.1;
 
@@ -416,7 +544,6 @@
                         return res;
                     }
                 },
-                // Zde se používají unikátní jména graphNameA a graphNameB
                 legend: { data: [graphNameA, graphNameB], top: 0, left: 'center', orient: 'vertical', textStyle: { color: TEXT_COLOR, fontSize: 13 }, itemGap: 8, icon: 'circle' },
                 radar: {
                     indicator: [
@@ -444,7 +571,6 @@
                 }]
             });
 
-            // --- TREND CHART ---
             let yearsSet = new Set();
             const aggregateData = (data) => {
                 let res = {};
@@ -487,8 +613,6 @@
 
         document.getElementById('kraj-A').addEventListener('change', e => loadSchoolsForRegion('A', e.target.value));
         document.getElementById('kraj-B').addEventListener('change', e => loadSchoolsForRegion('B', e.target.value));
-        document.getElementById('skola-A').addEventListener('change', e => loadSchoolProfile('A', e.target.value));
-        document.getElementById('skola-B').addEventListener('change', e => loadSchoolProfile('B', e.target.value));
         
         window.addEventListener('resize', () => { 
             if(document.getElementById('srovnani-kontejner').style.display !== 'none') {

@@ -66,7 +66,7 @@
 
     <main class="max-w-[1200px] mx-auto w-full px-6 pt-10 pb-12 flex flex-col md:flex-row gap-8 flex-grow">
         
-        <aside class="w-full md:w-[300px] flex-shrink-0 bg-[#0a0a0a] border border-hairline rounded-xl p-6 h-fit sticky top-24 shadow-2xl">
+        <aside class="w-full md:w-[300px] flex-shrink-0 bg-[#0a0a0a] border border-hairline rounded-xl p-6 h-fit sticky top-24 shadow-2xl z-40">
             <h2 class="text-[14px] font-medium text-white mb-6 flex items-center gap-2">
                 <div class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></div>
                 Výběr instituce
@@ -79,11 +79,23 @@
                 </select>
             </div>
 
-            <div class="mb-6">
+            <div class="mb-6 relative">
                 <label class="block text-[11px] font-mono text-gray-500 uppercase tracking-widest mb-2">2. Zvolte školu</label>
-                <select id="vyber-redizo" disabled class="w-full bg-[#050505] border border-hairline rounded-[4px] p-2.5 text-[13px] text-gray-500 outline-none focus:border-gray-500 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                    <option value="">Čekám na výběr kraje...</option>
-                </select>
+                
+                <button type="button" id="custom-select-button" disabled 
+                        class="w-full bg-[#050505] border border-hairline rounded-[4px] p-2.5 text-[11.5px] leading-tight outline-none focus:border-gray-500 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex justify-between items-center text-gray-500 text-left">
+                    <span id="custom-select-text" class="pr-4 line-clamp-2">Čekám na výběr kraje...</span>
+                    <svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='#666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class="flex-shrink-0"><polyline points='6 9 12 15 18 9'></polyline></svg>
+                </button>
+
+                <div id="custom-select-dropdown" class="hidden absolute z-50 w-full mt-1 bg-[#0a0a0a] border border-gray-700 rounded-[4px] shadow-[0_10px_40px_rgba(0,0,0,0.8)] flex-col max-h-[300px]">
+                    <div class="p-2 border-b border-gray-800 bg-[#050505] sticky top-0 z-10">
+                        <input type="text" id="custom-select-search" autocomplete="off" placeholder="Hledejte (např. technická)..." 
+                               class="w-full bg-[#111] border border-gray-800 rounded-[4px] p-2 text-[13px] text-gray-200 outline-none focus:border-blue-500 transition-colors">
+                    </div>
+                    <div id="custom-select-options" class="overflow-y-auto flex-grow bg-[#0a0a0a]">
+                        </div>
+                </div>
             </div>
             
             <div id="info-skola" class="hidden mt-6 pt-6 border-t border-hairline">
@@ -108,7 +120,7 @@
             </div>
         </aside>
 
-        <section class="w-full flex-grow flex flex-col relative">
+        <section class="w-full flex-grow flex flex-col relative z-10">
             
             <div id="uvitaci-hlaska" class="flex-grow flex items-center justify-center border border-dashed border-hairline rounded-xl text-gray-500 text-[13px] font-mono text-center px-4 bg-[#050505] min-h-[500px]">
                 > ČEKÁM NA ZADÁNÍ_ <br>
@@ -215,6 +227,14 @@
         
         const urlParams = new URLSearchParams(window.location.search);
         let initRedizo = urlParams.get('redizo');
+        
+        // Proměnné pro chytrý dropdown
+        let currentSchoolsData = [];
+        const selectBtn = document.getElementById('custom-select-button');
+        const selectText = document.getElementById('custom-select-text');
+        const dropdown = document.getElementById('custom-select-dropdown');
+        const searchInput = document.getElementById('custom-select-search');
+        const optionsContainer = document.getElementById('custom-select-options');
 
         const echartTheme = {
             backgroundColor: 'transparent',
@@ -227,6 +247,88 @@
                 confine: true
             }
         };
+
+        // --- LOGIKA CHYTRÉHO DROPDOWNU ---
+        
+        // Otevření/zavření dropdownu kliknutím
+        selectBtn.addEventListener('click', () => {
+            if(selectBtn.disabled) return;
+            const isHidden = dropdown.classList.contains('hidden');
+            if (isHidden) {
+                dropdown.classList.remove('hidden');
+                dropdown.classList.add('flex');
+                searchInput.value = ''; // Vyčistit hledání
+                renderOptionsList(currentSchoolsData); // Zobrazit vše
+                searchInput.focus();
+            } else {
+                dropdown.classList.add('hidden');
+                dropdown.classList.remove('flex');
+            }
+        });
+
+        // Zavření při kliknutí někam jinam
+        document.addEventListener('click', (e) => {
+            if (!selectBtn.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+                dropdown.classList.remove('flex');
+            }
+        });
+
+        // Vyhledávání (filtruje pole na základě psaní)
+        searchInput.addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase().trim();
+            const filtered = currentSchoolsData.filter(s => {
+                const name = (s['NAZEV SKOLY'] || "").toLowerCase();
+                const redizo = (s.REDIZO || "").toLowerCase();
+                const obec = (s.OBEC || s.MISTO || "").toLowerCase();
+                return name.includes(term) || redizo.includes(term) || obec.includes(term);
+            });
+            renderOptionsList(filtered);
+        });
+
+        // Vykreslení položek seznamu
+        function renderOptionsList(schools) {
+            if (schools.length === 0) {
+                optionsContainer.innerHTML = '<div class="p-3 text-[13px] text-gray-500 text-center italic">Nenalezeny žádné instituce.</div>';
+                return;
+            }
+            
+            optionsContainer.innerHTML = schools.map(s => {
+                let name = s['NAZEV SKOLY'] || "Neznámá škola";
+                let addendum = [];
+                if (s.OBEC || s.MISTO) addendum.push(s.OBEC || s.MISTO);
+                if (s.ULICE) addendum.push(s.ULICE);
+                
+                let displayName = name;
+                if (addendum.length > 0) {
+                    displayName += ` (${addendum.join(', ')})`;
+                } else {
+                    displayName += ` (ID: ${s.REDIZO})`;
+                }
+                
+                // Odstranění apostrofů z názvu kvůli JS onclick
+                const safeName = displayName.replace(/'/g, "\\'");
+                
+                return `<div class="p-2.5 text-[11.5px] leading-snug text-gray-300 hover:bg-[#1a1a1a] hover:text-white cursor-pointer border-b border-hairline last:border-0 transition-colors" 
+                             title="${displayName}"
+                             onclick="onSchoolSelect('${s.REDIZO}', '${safeName}')">
+                            ${displayName}
+                        </div>`;
+            }).join('');
+        }
+
+        // Akce po kliknutí na školu v seznamu
+        window.onSchoolSelect = function(redizo, name) {
+            selectText.innerText = name;
+            selectText.classList.remove('text-gray-500');
+            selectText.classList.add('text-gray-200');
+            dropdown.classList.add('hidden');
+            dropdown.classList.remove('flex');
+            loadSchoolProfile(redizo, name);
+        };
+
+
+        // --- NAČÍTÁNÍ DAT ---
 
         async function loadRegions() {
             try {
@@ -242,33 +344,25 @@
         }
 
         async function loadSchoolsForRegion(region) {
-            const selectSchool = document.getElementById('vyber-redizo');
             if (!region) { 
-                selectSchool.disabled = true; 
-                selectSchool.innerHTML = '<option value="">Čekám na výběr kraje...</option>';
+                selectBtn.disabled = true; 
+                selectText.innerText = 'Čekám na výběr kraje...';
+                selectText.classList.add('text-gray-500');
+                selectText.classList.remove('text-gray-200');
+                currentSchoolsData = [];
                 return; 
             }
             try {
-                selectSchool.disabled = false;
-                selectSchool.innerHTML = '<option value="">NAČÍTÁM DATA...</option>';
-                const response = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(region)}`);
-                const schools = await response.json();
+                selectBtn.disabled = true;
+                selectText.innerText = 'NAČÍTÁM DATA...';
+                selectText.classList.add('text-gray-500');
                 
-                selectSchool.innerHTML = '<option value="">-- Vyberte instituci --</option>' + 
-                    schools.map(s => {
-                        let name = s['NAZEV SKOLY'] || "Neznámá škola";
-                        let addendum = [];
-                        if (s.OBEC || s.MISTO) addendum.push(s.OBEC || s.MISTO);
-                        if (s.ULICE) addendum.push(s.ULICE);
-                        
-                        if (addendum.length > 0) {
-                            name += ` (${addendum.join(', ')})`;
-                        } else {
-                            name += ` (ID: ${s.REDIZO})`;
-                        }
-                        
-                        return `<option value="${s.REDIZO}">${name}</option>`;
-                    }).join('');
+                const response = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(region)}`);
+                currentSchoolsData = await response.json();
+                
+                selectBtn.disabled = false;
+                selectText.innerText = '-- Vyberte instituci --';
+                
             } catch (e) { 
                 console.error("API Error:", e); 
             }
@@ -305,7 +399,6 @@
                     
                     let actualName = info['NAZEV SKOLY'] || schoolName || "Neznámá instituce";
                     
-                    // Přidáme k názvu i město a ulici pro přehlednost v roletce (když se doplňuje automaticky)
                     let addendum = [];
                     if (info.OBEC || info.MISTO) addendum.push(info.OBEC || info.MISTO);
                     if (info.ULICE) addendum.push(info.ULICE);
@@ -317,25 +410,26 @@
 
                     document.getElementById('nazev-vybrane-skoly').innerText = actualName;
 
-                    // OPRAVA PRO F5: Pokud načítáme z URL, vyplníme automaticky i KRAJ, nejen školu
+                    // OPRAVA PRO F5 S CHYTRÝM DROPDOWNEM
                     if (isInit) {
                         const region = info.KRAJ || info['KRAJ']; 
                         if (region) {
                             document.getElementById('vyber-kraj').value = region;
-                            // Musíme počkat, až se stáhnou školy pro tento kraj
                             await loadSchoolsForRegion(region);
-                            document.getElementById('vyber-redizo').value = redizo;
+                            
+                            selectText.innerText = actualName;
+                            selectText.classList.remove('text-gray-500');
+                            selectText.classList.add('text-gray-200');
                         } else {
-                            // Fallback, pokud data neobsahují KRAJ
-                            const selectSchool = document.getElementById('vyber-redizo');
-                            selectSchool.innerHTML = `<option value="${redizo}" selected>${actualName}</option>`;
-                            selectSchool.disabled = false;
+                            selectBtn.disabled = false;
+                            selectText.innerText = actualName;
+                            selectText.classList.remove('text-gray-500');
+                            selectText.classList.add('text-gray-200');
                         }
                     }
 
                     document.getElementById('info-skola').classList.remove('hidden');
                     
-                    // GOOGLE MAPS
                     let cleanAddress = "";
                     if (info.ULICE && info.OBEC) {
                         cleanAddress = `${info.ULICE}, ${info.OBEC}`;
@@ -581,15 +675,12 @@
         }
         
         document.getElementById('vyber-kraj').addEventListener('change', (e) => loadSchoolsForRegion(e.target.value));
-        document.getElementById('vyber-redizo').addEventListener('change', (e) => {
-            const sel = e.target;
-            loadSchoolProfile(sel.value, sel.options[sel.selectedIndex].text);
-        });
         window.addEventListener('resize', () => { chartStructure.resize(); chartDemand.resize(); chartMaturity.resize(); chartPoints.resize(); });
 
         async function init() {
             await loadRegions();
             if (initRedizo) {
+                // Přechodně načteme s generic názvem, správný název se dotáhne z API
                 loadSchoolProfile(initRedizo, "Načítám data školy...", true);
             }
         }
