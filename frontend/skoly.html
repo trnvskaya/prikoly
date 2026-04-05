@@ -52,14 +52,11 @@
                     Data Školství
                 </div>
                 <div class="hidden md:flex space-x-6 text-[13px] font-medium text-gray-400">
-                    <a href="index.html" class="hover:text-white transition-colors">Dashboard</a>
-                    <a href="skoly.html" class="text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.5)] transition-all">Průzkumník škol</a>
-                    <a href="ulohy.html" class="hover:text-white transition-colors">Položková data</a>
-                    <a href="srovnani.html" class="hover:text-white transition-colors">Srovnávač</a>
-                </div>
+                <a href="index.html" class="hover:text-white transition-colors">Hlavní stránka</a>
+                <a href="skoly.html" class="text-white">Přehled institucí</a>
+                <a href="ulohy.html" class="hover:text-white transition-colors">Složitost úloh</a>
+                <a href="srovnani.html" class="hover:text-white transition-colors">Srovnávač</a>
             </div>
-            <div class="flex items-center gap-4">
-                <span class="font-mono text-[10px] uppercase text-gray-600 border border-gray-800 px-2 py-1 rounded">Aktivní Databáze</span>
             </div>
         </div>
     </nav>
@@ -127,34 +124,75 @@
                 > VYBERTE KRAJ A ŠKOLU PRO INICIALIZACI DATOVÉHO PROFILU
             </div>
 
-            <div id="dashboard-kontejner" style="display: none;" class="space-y-6">
+            <div id="dashboard-kontejner" style="display: none;" class="space-y-8">
                 
-                <div class="mb-6 border-b border-hairline pb-6">
+                <div class="border-b border-hairline pb-4">
                     <h1 class="text-3xl font-semibold tracking-tight text-white mb-2" id="nazev-vybrane-skoly">Název školy</h1>
                     <p class="text-[14px] text-gray-400 font-mono">DIPSY & CERMAT Datový profil</p>
                 </div>
 
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 relative z-0">
-                    <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-gray-600 transition-colors">
-                        <p class="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Průměrný Index Poptávky</p>
-                        <p class="text-2xl font-mono text-amber-400" id="kpi-index">-</p>
+                <div>
+                    <h3 class="text-[12px] font-mono text-gray-400 mb-3 uppercase tracking-widest">Základní přehled (nejnovější data)</h3>
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 relative z-0">
+                        <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-gray-600 transition-colors">
+                            <p id="label-kapacita" class="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Kapacita</p>
+                            <p class="text-2xl font-mono text-white" id="kpi-kapacita">-</p>
+                        </div>
+                        <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-gray-600 transition-colors">
+                            <p id="label-prihlasky" class="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Hlásí se celkem</p>
+                            <p class="text-2xl font-mono text-white" id="kpi-prihlasky">-</p>
+                        </div>
+                        <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-amber-600/50 transition-colors">
+                            <p class="text-[10px] font-mono text-amber-500/80 uppercase tracking-widest mb-2">Prům. Index Poptávky</p>
+                            <p class="text-2xl font-mono text-amber-400" id="kpi-index">-</p>
+                        </div>
+                        <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-emerald-600/50 transition-colors">
+                            <p class="text-[10px] font-mono text-emerald-500/80 uppercase tracking-widest mb-2">Maturitní úspěšnost</p>
+                            <p class="text-2xl font-mono text-emerald-400" id="kpi-maturita">-%</p>
+                        </div>
                     </div>
-                    <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-gray-600 transition-colors">
-                        <p id="label-kapacita" class="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Kapacita</p>
-                        <p class="text-2xl font-mono text-white" id="kpi-kapacita">-</p>
+                </div>
+
+                <div id="sekce-priority-kpi" style="display: none;">
+                    <h3 class="text-[12px] font-mono text-gray-400 mb-3 uppercase tracking-widest">Detail přijímacího řízení (2025)</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 relative z-0">
+                        <div class="bg-[#050505] border border-blue-900/40 p-4 rounded-xl">
+                            <p class="text-[9px] font-mono text-blue-500/80 uppercase tracking-widest mb-1 truncate">Přijato celkem</p>
+                            <p class="text-xl font-mono text-blue-400" id="kpi-prijato">-</p>
+                        </div>
+                        <div class="bg-[#050505] border border-purple-900/40 p-4 rounded-xl">
+                            <p class="text-[9px] font-mono text-purple-500/80 uppercase tracking-widest mb-1 truncate">Šance přijetí</p>
+                            <p class="text-xl font-mono text-purple-400" id="kpi-sance">-%</p>
+                        </div>
+                        <div class="bg-[#050505] border border-hairline p-4 rounded-xl">
+                            <p class="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-1 truncate">1. priorita</p>
+                            <p class="text-xl font-mono text-gray-300" id="kpi-1misto">-</p>
+                        </div>
+                        <div class="bg-[#050505] border border-hairline p-4 rounded-xl">
+                            <p class="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-1 truncate">Přijati jinde</p>
+                            <p class="text-xl font-mono text-gray-300" id="kpi-jinam" title="Uchazeči nepřijatí z důvodu přijetí na školu s vyšší prioritou">-</p>
+                        </div>
+                        <div class="bg-[#050505] border border-hairline p-4 rounded-xl">
+                            <p class="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-1 truncate">Mimo kapacitu</p>
+                            <p class="text-xl font-mono text-gray-300" id="kpi-kapacita-out" title="Uchazeči nepřijatí pro nedostatečnou kapacitu oboru">-</p>
+                        </div>
                     </div>
-                    <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-gray-600 transition-colors">
-                        <p id="label-prihlasky" class="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Hlásí se celkem</p>
-                        <p class="text-2xl font-mono text-white" id="kpi-prihlasky">-</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 relative z-0" id="sekce-priority-grafy" style="display: none;">
+                    <div class="bg-[#050505] border border-hairline rounded-xl p-6 shadow-2xl relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
+                        <h3 class="text-[12px] font-mono text-gray-400 mb-6 uppercase tracking-widest">Přihlášky podle priorit (2025)</h3>
+                        <div id="graf-priority" style="width: 100%; height: 280px;"></div>
                     </div>
-                    <div class="bg-[#0a0a0a] border border-hairline p-5 rounded-xl hover:border-gray-600 transition-colors">
-                        <p class="text-[10px] font-mono text-gray-500 uppercase tracking-widest mb-2">Maturitní úspěšnost</p>
-                        <p class="text-2xl font-mono text-emerald-400" id="kpi-maturita">-%</p>
+                    <div class="bg-[#050505] border border-hairline rounded-xl p-6 shadow-2xl relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-pink-500/50 to-transparent"></div>
+                        <h3 class="text-[12px] font-mono text-gray-400 mb-6 uppercase tracking-widest">Důvody nepřijetí (2025)</h3>
+                        <div id="graf-duvody" style="width: 100%; height: 280px;"></div>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 relative z-10">
-                    
                     <div class="bg-[#050505] border border-hairline rounded-xl p-6 shadow-2xl relative flex flex-col z-20">
                         <div class="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent"></div>
                         <h3 class="text-[12px] font-mono text-gray-400 mb-1 uppercase tracking-widest">Struktura oborů</h3>
@@ -188,7 +226,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 relative z-0">
                     <div class="bg-[#050505] border border-hairline rounded-xl p-6 shadow-2xl relative overflow-hidden">
                         <div class="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-blue-500/50 to-transparent"></div>
-                        <h3 class="text-[12px] font-mono text-gray-400 mb-6 uppercase tracking-widest">Převis Poptávky</h3>
+                        <h3 class="text-[12px] font-mono text-gray-400 mb-6 uppercase tracking-widest">Vývoj poptávky a kapacity</h3>
                         <div id="graf-zajem" style="width: 100%; height: 300px;"></div>
                     </div>
                     <div class="bg-[#050505] border border-hairline rounded-xl p-6 shadow-2xl relative overflow-hidden">
@@ -224,12 +262,15 @@
         const chartDemand = echarts.init(document.getElementById('graf-zajem'));
         const chartMaturity = echarts.init(document.getElementById('graf-maturity'));
         const chartPoints = echarts.init(document.getElementById('graf-body'));
+        const chartPriority = echarts.init(document.getElementById('graf-priority'));
+        const chartDuvody = echarts.init(document.getElementById('graf-duvody'));
         
         const urlParams = new URLSearchParams(window.location.search);
         let initRedizo = urlParams.get('redizo');
         
-        // Proměnné pro chytrý dropdown
         let currentSchoolsData = [];
+        let globalPriorityData = null; // Cache pro JSON s prioritami
+
         const selectBtn = document.getElementById('custom-select-button');
         const selectText = document.getElementById('custom-select-text');
         const dropdown = document.getElementById('custom-select-dropdown');
@@ -249,16 +290,14 @@
         };
 
         // --- LOGIKA CHYTRÉHO DROPDOWNU ---
-        
-        // Otevření/zavření dropdownu kliknutím
         selectBtn.addEventListener('click', () => {
             if(selectBtn.disabled) return;
             const isHidden = dropdown.classList.contains('hidden');
             if (isHidden) {
                 dropdown.classList.remove('hidden');
                 dropdown.classList.add('flex');
-                searchInput.value = ''; // Vyčistit hledání
-                renderOptionsList(currentSchoolsData); // Zobrazit vše
+                searchInput.value = '';
+                renderOptionsList(currentSchoolsData);
                 searchInput.focus();
             } else {
                 dropdown.classList.add('hidden');
@@ -266,7 +305,6 @@
             }
         });
 
-        // Zavření při kliknutí někam jinam
         document.addEventListener('click', (e) => {
             if (!selectBtn.contains(e.target) && !dropdown.contains(e.target)) {
                 dropdown.classList.add('hidden');
@@ -274,7 +312,6 @@
             }
         });
 
-        // Vyhledávání (filtruje pole na základě psaní)
         searchInput.addEventListener('input', (e) => {
             const term = e.target.value.toLowerCase().trim();
             const filtered = currentSchoolsData.filter(s => {
@@ -286,13 +323,11 @@
             renderOptionsList(filtered);
         });
 
-        // Vykreslení položek seznamu
         function renderOptionsList(schools) {
             if (schools.length === 0) {
                 optionsContainer.innerHTML = '<div class="p-3 text-[13px] text-gray-500 text-center italic">Nenalezeny žádné instituce.</div>';
                 return;
             }
-            
             optionsContainer.innerHTML = schools.map(s => {
                 let name = s['NAZEV SKOLY'] || "Neznámá škola";
                 let addendum = [];
@@ -306,7 +341,6 @@
                     displayName += ` (ID: ${s.REDIZO})`;
                 }
                 
-                // Odstranění apostrofů z názvu kvůli JS onclick
                 const safeName = displayName.replace(/'/g, "\\'");
                 
                 return `<div class="p-2.5 text-[11.5px] leading-snug text-gray-300 hover:bg-[#1a1a1a] hover:text-white cursor-pointer border-b border-hairline last:border-0 transition-colors" 
@@ -317,7 +351,6 @@
             }).join('');
         }
 
-        // Akce po kliknutí na školu v seznamu
         window.onSchoolSelect = function(redizo, name) {
             selectText.innerText = name;
             selectText.classList.remove('text-gray-500');
@@ -338,7 +371,7 @@
                 select.innerHTML = '<option value="">-- Vyberte kraj --</option>' + 
                     regions.map(r => `<option value="${r}">${r}</option>`).join('');
             } catch (e) { 
-                console.error("API Error:", e); 
+                console.error("API Error (kraje):", e); 
                 document.getElementById('vyber-kraj').innerHTML = '<option value="">CHYBA PŘIPOJENÍ</option>';
             }
         }
@@ -364,7 +397,7 @@
                 selectText.innerText = '-- Vyberte instituci --';
                 
             } catch (e) { 
-                console.error("API Error:", e); 
+                console.error("API Error (školy pro kraj):", e); 
             }
         }
 
@@ -381,16 +414,17 @@
             document.getElementById('dashboard-kontejner').style.display = 'block';
             document.getElementById('nazev-vybrane-skoly').innerText = schoolName || "Načítám instituci...";
 
-            [chartStructure, chartDemand, chartMaturity, chartPoints].forEach(g => {
+            [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {
                 g.resize();
                 g.showLoading({ text: 'ZPRACOVÁVÁM...', color: '#fff', maskColor: 'transparent', textColor: '#666', fontFamily: 'JetBrains Mono' });
             });
 
             try {
+                // Hlavní API volání
                 const response = await fetch(`http://127.0.0.1:8000/api/skola/detail/${redizo}`);
                 const data = await response.json();
 
-                [chartStructure, chartDemand, chartMaturity, chartPoints].forEach(g => {
+                [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {
                     g.hideLoading();
                 });
 
@@ -398,7 +432,6 @@
                     const info = data.zajem[0];
                     
                     let actualName = info['NAZEV SKOLY'] || schoolName || "Neznámá instituce";
-                    
                     let addendum = [];
                     if (info.OBEC || info.MISTO) addendum.push(info.OBEC || info.MISTO);
                     if (info.ULICE) addendum.push(info.ULICE);
@@ -410,7 +443,6 @@
 
                     document.getElementById('nazev-vybrane-skoly').innerText = actualName;
 
-                    // OPRAVA PRO F5 S CHYTRÝM DROPDOWNEM
                     if (isInit) {
                         const region = info.KRAJ || info['KRAJ']; 
                         if (region) {
@@ -466,6 +498,79 @@
                     let avgIndex = data.zajem.reduce((acc, curr) => acc + (parseFloat(curr['INDEX POPTAVKY']) || 0), 0) / data.zajem.length;
                     document.getElementById('kpi-index').innerText = isNaN(avgIndex) ? "-" : avgIndex.toFixed(2) + "x";
 
+                    // LOGIKA PRO DATA PŘIJÍMAČEK Z FASTAPI BACKENDU
+                    if (data.priority_dipsy && data.priority_dipsy.length > 0) {
+                        const pData = data.priority_dipsy.find(d => d.rok === 2025) || data.priority_dipsy[0];
+                        const p = pData.priority || {};
+                        const celkemPrihlasek = (p["1_misto"]||0) + (p["2_misto"]||0) + (p["3_misto"]||0) + (p["4_misto"]||0) + (p["5_misto"]||0);
+                        
+                        document.getElementById('kpi-prijato').innerText = pData.prijato || "0";
+                        const sance = celkemPrihlasek > 0 ? ((pData.prijato / celkemPrihlasek) * 100).toFixed(1) : 0;
+                        document.getElementById('kpi-sance').innerText = sance + "%";
+
+                        document.getElementById('kpi-1misto').innerText = p["1_misto"] || "0";
+                        document.getElementById('kpi-jinam').innerText = (pData.duvody_neprijeti && pData.duvody_neprijeti.prijat_na_vyssi_prioritu) || "0";
+                        document.getElementById('kpi-kapacita-out').innerText = (pData.duvody_neprijeti && pData.duvody_neprijeti.pro_nedostacujici_kapacitu) || "0";
+
+                        document.getElementById('sekce-priority-kpi').style.display = 'block';
+                        document.getElementById('sekce-priority-grafy').style.display = 'grid';
+
+                        requestAnimationFrame(() => {
+                            chartPriority.resize();
+                            chartDuvody.resize();
+
+                            chartPriority.setOption({
+                                ...echartTheme,
+                                tooltip: { ...echartTheme.tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
+                                grid: { left: '3%', right: '4%', bottom: '5%', top: '15%', containLabel: true },
+                                xAxis: { type: 'category', data: ['1. místo', '2. místo', '3. místo', '4. místo', '5. místo'], axisLine: { lineStyle: { color: '#222' } }, axisLabel: { color: '#666' } },
+                                yAxis: { type: 'value', splitLine: { lineStyle: { color: '#1a1a1a' } }, axisLabel: { color: '#666' } },
+                                series: [{
+                                    name: 'Počet přihlášek',
+                                    data: [p["1_misto"]||0, p["2_misto"]||0, p["3_misto"]||0, p["4_misto"]||0, p["5_misto"]||0],
+                                    type: 'bar',
+                                    itemStyle: { color: '#eab308', borderRadius: [4, 4, 0, 0] },
+                                    label: { show: true, position: 'top', color: '#ccc', fontFamily: 'JetBrains Mono' }
+                                }]
+                            });
+
+                            chartDuvody.setOption({
+                                ...echartTheme,
+                                tooltip: { 
+                                    ...echartTheme.tooltip, 
+                                    trigger: 'item',
+                                    formatter: (param) => `<div style="color:#888;margin-bottom:4px;">${param.name}</div><b style="color:#fff">${param.value}</b> uchazečů (${param.percent}%)`
+                                },
+                                series: [{
+                                    type: 'pie',
+                                    radius: ['40%', '70%'],
+                                    itemStyle: { borderRadius: 4, borderColor: '#050505', borderWidth: 2 },
+                                    label: { show: false }, 
+                                    data: pieData.length > 0 ? pieData : [{name: 'Zatím bez zamítnutí', value: 0}]
+                                }]
+                            });
+                        });
+
+
+                        const dMap = {
+                            "prijat_na_vyssi_prioritu": "Přijetí na vyšší prioritu",
+                            "pro_nedostacujici_kapacitu": "Kapacitní důvody",
+                            "pro_nesplneni_podminek": "Nesplnění kritérií"
+                        };
+                        const dObj = pData.duvody_neprijeti || {};
+                        const pieData = Object.keys(dObj).map(k => ({
+                            name: dMap[k] || k,
+                            value: dObj[k]
+                        })).filter(x => x.value > 0);
+
+
+                    } else {
+                        // Pokud nemáme data pro danou školu v JSONu, schováme novou sekci
+                        document.getElementById('sekce-priority-kpi').style.display = 'none';
+                        document.getElementById('sekce-priority-grafy').style.display = 'none';
+                    }
+
+                    // Koláčový graf struktury oborů
                     const donutData = latestData.map(d => {
                         let n = d['ZAMERENI OBORU'] || d['OBOR'] || "Obor";
                         if (d['FORMA VZDELAVANI']) n += ` (${d['FORMA VZDELAVANI']})`;
@@ -491,6 +596,7 @@
                         }]
                     });
 
+                    // Tabulka historie
                     let tbodyHtml = '';
                     let sortedDemand = [...data.zajem].sort((a,b) => b.ROK - a.ROK || (a.OBOR || '').localeCompare(b.OBOR || ''));
                     
@@ -525,6 +631,7 @@
                     document.getElementById('tabulka-oboru-telo').innerHTML = tbodyHtml;
                 }
 
+                // Vývoj poptávky
                 const chartData = data.zajem.map(d => {
                     let n = d['ZAMERENI OBORU'] || d['OBOR'] || "Obor";
                     if (d['FORMA VZDELAVANI']) n += ` (${d['FORMA VZDELAVANI']})`;
@@ -574,6 +681,7 @@
                     ]
                 });
 
+                // Maturita
                 let mDataMap = {};
                 (data.maturity || []).forEach(d => {
                     if (d.trideni === 'redizo_obor' || (d.smo16 && d.smo16 !== 'CELKEM')) return;
@@ -628,6 +736,7 @@
                     }]
                 });
 
+                // Bodové hranice
                 let pData = (data.prijimacky || []).filter(d => d['CJ - min - prijati'] !== "" && d['CJ - min - prijati'] !== null && !isNaN(parseFloat(d['CJ - min - prijati'])));
                 pData.sort((a,b) => (a.ROK || 0) - (b.ROK || 0));
 
@@ -667,20 +776,31 @@
                 });
 
             } catch (e) { 
-                console.error("Chyba:", e);
-                [chartStructure, chartDemand, chartMaturity, chartPoints].forEach(g => {
+                console.error("Chyba při renderu:", e);
+                [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {
                     g.hideLoading();
                 });
             }
         }
         
         document.getElementById('vyber-kraj').addEventListener('change', (e) => loadSchoolsForRegion(e.target.value));
-        window.addEventListener('resize', () => { chartStructure.resize(); chartDemand.resize(); chartMaturity.resize(); chartPoints.resize(); });
+        window.addEventListener('resize', () => { chartStructure.resize(); chartDemand.resize(); chartMaturity.resize(); chartPoints.resize(); chartPriority.resize(); chartDuvody.resize(); });
 
         async function init() {
+            // Při inicializaci stáhneme i JSON s prioritami, abychom ho měli k dispozici pro render
+            // try {
+            //     const prioRes = await fetch('data/skoly_priority.json');
+            //     if (prioRes.ok) {
+            //         globalPriorityData = await prioRes.json();
+            //     } else {
+            //         console.warn("Soubor data/skoly_priority.json se nenačetl (chyba " + prioRes.status + ")");
+            //     }
+            // } catch(e) { 
+            //     console.warn("Nepodařilo se najít JSON s prioritami.", e); 
+            // }
+
             await loadRegions();
             if (initRedizo) {
-                // Přechodně načteme s generic názvem, správný název se dotáhne z API
                 loadSchoolProfile(initRedizo, "Načítám data školy...", true);
             }
         }

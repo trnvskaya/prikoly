@@ -25,9 +25,28 @@ try:
     df_applications = pd.read_parquet("data/jpz_prihlasky_agregovana.parquet")
     df_results = pd.read_parquet("data/jpz_vysledky_agregovana.parquet")
     df_graduation = pd.read_parquet("data/maturita_agregovana_20_25.parquet")
+    df_graduation_detailed = pd.read_parquet("data/maturita_polozkova_20_25.parquet")
     print("Data successfully loaded! Server is running.")
 except Exception as e:
     print(f"Error loading datasets: {e}")
+
+
+# ==========================================
+# ENDPOINTS: DASHBOARD STATS
+# ==========================================
+@app.get("/api/statistiky", response_model=Dict[str, str])
+def get_dashboard_stats():
+    """
+    Dynamicky vypočítá celkový počet analyzovaných záznamů.
+    """
+    celkovy_pocet = len(df_graduation_detailed)
+
+    # Zformátuje číslo pro hezčí zobrazení (přidá mezery jako oddělovače tisíců)
+    formatovane_cislo = f"{celkovy_pocet:,}".replace(",", " ")
+    
+    return {
+        "testy": formatovane_cislo
+    }
 
 
 # ==========================================
@@ -58,11 +77,22 @@ def get_regions_list():
     return sorted(regions)
 
 
+
 @app.get("/api/seznam_skol/{target_region}", response_model=List[Dict[str, Any]])
 def get_schools_by_region(target_region: str):
-    """Returns a list of schools (REDIZO and Name) for a specific region."""
+    """Returns a list of unique schools for a specific region, handling historical name changes."""
     df_region = df_applications[df_applications['KRAJ'] == target_region]
-    schools = df_region[['REDIZO', 'NAZEV SKOLY']].drop_duplicates().sort_values('NAZEV SKOLY')
+    
+    # 1. Pokud máme sloupec ROK, seřadíme data tak, aby nejnovější rok byl nahoře
+    if 'ROK' in df_region.columns:
+        df_region = df_region.sort_values(by=['REDIZO', 'ROK'], ascending=[True, False])
+        
+    # 2. Odstraníme duplicity POUZE podle REDIZO (ponecháme první záznam, tedy ten nejnovější)
+    schools = df_region[['REDIZO', 'NAZEV SKOLY']].drop_duplicates(subset=['REDIZO'], keep='first')
+    
+    # 3. Seřadíme abecedně pro zobrazení v roletce
+    schools = schools.sort_values('NAZEV SKOLY')
+    
     return schools.to_dict(orient="records")
 
 
@@ -70,7 +100,8 @@ def get_schools_by_region(target_region: str):
 def get_school_profile(target_redizo: str):
     """
     Fetches comprehensive data for a specific school using its REDIZO code.
-    Combines application interest, admission results, and graduation success rates.
+    Combines application interest, admission results, graduation success rates,
+    and priority data from DiPSy.
     """
     # 1. Applications data (Interest and capacity)
     interest = df_applications[df_applications['REDIZO'] == target_redizo]
@@ -81,13 +112,25 @@ def get_school_profile(target_redizo: str):
     # 3. Graduation data (Success rate)
     graduation = df_graduation[df_graduation['redizo'] == target_redizo]
 
+    # 4. Priority data from DiPSy (Načítáno dynamicky při každém dotazu)
+    priority_data = []
+    try:
+        with open('data/skoly_priority.json', 'r', encoding='utf-8') as f:
+            all_priorities = json.load(f)
+            # Získáme data pouze pro hledanou školu, jinak vrátíme prázdný list
+            priority_data = all_priorities.get(target_redizo, [])
+    except FileNotFoundError:
+        print(f"Varování: Soubor 'data/skoly_priority.json' nebyl nalezen.")
+    except json.JSONDecodeError:
+        print(f"Varování: Soubor 'data/skoly_priority.json' je poškozený.")
+
     # Package into a single dictionary. Using .fillna("") to prevent JSON serialization errors.
     return {
         "zajem": interest.fillna("").to_dict(orient="records"),
         "prijimacky": admissions.fillna("").to_dict(orient="records"),
-        "maturity": graduation.fillna("").to_dict(orient="records")
+        "maturity": graduation.fillna("").to_dict(orient="records"),
+        "priority_dipsy": priority_data
     }
-
 
 # ==========================================
 # ENDPOINTS: TASKS ANALYSIS (JSON DATA)
