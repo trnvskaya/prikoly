@@ -1,0 +1,9 @@
+version: '3.8'
+
+services:
+  data-skolstvi:
+    build: .
+    container_name: cermat-app
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

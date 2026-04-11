@@ -365,7 +365,7 @@
 
         async function loadRegions() {
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/seznam_kraju');
+                const response = await fetch('/api/seznam_kraju');
                 const regions = await response.json();
                 const select = document.getElementById('vyber-kraj');
                 select.innerHTML = '<option value="">-- Vyberte kraj --</option>' + 
@@ -390,7 +390,7 @@
                 selectText.innerText = 'NAČÍTÁM DATA...';
                 selectText.classList.add('text-gray-500');
                 
-                const response = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(region)}`);
+                const response = await fetch(`/api/seznam_skol/${encodeURIComponent(region)}`);
                 currentSchoolsData = await response.json();
                 
                 selectBtn.disabled = false;
@@ -421,7 +421,7 @@
 
             try {
                 // Hlavní API volání
-                const response = await fetch(`http://127.0.0.1:8000/api/skola/detail/${redizo}`);
+                const response = await fetch(`/api/skola/detail/${redizo}`);
                 const data = await response.json();
 
                 [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {

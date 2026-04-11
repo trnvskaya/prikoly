@@ -1,8 +1,16 @@
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 import pandas as pd
 import json
+import os
 from typing import Optional, List, Dict, Any
+
+
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(os.path.dirname(CURRENT_DIR), "data")
+
 
 # ==========================================
 # API CONFIGURATION
@@ -22,10 +30,10 @@ app.add_middleware(
 print("Loading Parquet files into memory...")
 
 try:
-    df_applications = pd.read_parquet("data/jpz_prihlasky_agregovana.parquet")
-    df_results = pd.read_parquet("data/jpz_vysledky_agregovana.parquet")
-    df_graduation = pd.read_parquet("data/maturita_agregovana_20_25.parquet")
-    df_graduation_detailed = pd.read_parquet("data/maturita_polozkova_20_25.parquet")
+    df_applications = pd.read_parquet(os.path.join(DATA_DIR, "jpz_prihlasky_agregovana.parquet"))
+    df_results = pd.read_parquet(os.path.join(DATA_DIR, "jpz_vysledky_agregovana.parquet"))
+    df_graduation = pd.read_parquet(os.path.join(DATA_DIR, "maturita_agregovana_20_25.parquet"))
+    df_graduation_detailed = pd.read_parquet(os.path.join(DATA_DIR, "maturita_polozkova_20_25.parquet"))
     print("Data successfully loaded! Server is running.")
 except Exception as e:
     print(f"Error loading datasets: {e}")
@@ -113,16 +121,15 @@ def get_school_profile(target_redizo: str):
     graduation = df_graduation[df_graduation['redizo'] == target_redizo]
 
     # 4. Priority data from DiPSy (Načítáno dynamicky při každém dotazu)
+    # 4. Priority data from DiPSy
     priority_data = []
+    priority_file = os.path.join(DATA_DIR, 'skoly_priority.json')
     try:
-        with open('data/skoly_priority.json', 'r', encoding='utf-8') as f:
+        with open(priority_file, 'r', encoding='utf-8') as f:
             all_priorities = json.load(f)
-            # Získáme data pouze pro hledanou školu, jinak vrátíme prázdný list
             priority_data = all_priorities.get(target_redizo, [])
     except FileNotFoundError:
-        print(f"Varování: Soubor 'data/skoly_priority.json' nebyl nalezen.")
-    except json.JSONDecodeError:
-        print(f"Varování: Soubor 'data/skoly_priority.json' je poškozený.")
+        print(f"Varování: Soubor '{priority_file}' nebyl nalezen.")
 
     # Package into a single dictionary. Using .fillna("") to prevent JSON serialization errors.
     return {
@@ -148,7 +155,8 @@ async def get_tasks_analysis(
     Uses 'alias' so the frontend can still use Czech query parameters.
     """
     try:
-        with open('data/ulohy_uspesnost.json', 'r', encoding='utf-8') as file:
+        tasks_file = os.path.join(DATA_DIR, 'ulohy_uspesnost.json')
+        with open(tasks_file, 'r', encoding='utf-8') as file:
             tasks_data = json.load(file)
             
         # 1. Base filters (Exam type and Subject)
@@ -195,8 +203,9 @@ async def get_graduation_trend():
     for Czech Language and Mathematics over the years.
     """
     try:
-        # Reloading data locally to ensure fresh state (optional, can use global df_graduation)
-        df_grad = pd.read_parquet('data/maturita_agregovana_20_25.parquet')
+        # Tady opět využijeme dynamickou cestu
+        grad_file = os.path.join(DATA_DIR, 'maturita_agregovana_20_25.parquet')
+        df_grad = pd.read_parquet(grad_file)
         
         # 1. DATA CLEANING: Ensure string percentages are converted to valid floats
         numeric_columns = [
@@ -248,17 +257,18 @@ async def get_graduation_trend():
         return []
 
 
-# ==========================================
-# DEBUGGING & TESTING (Commented out)
-# ==========================================
+frontend_dir = os.path.join(os.path.dirname(CURRENT_DIR), "frontend")
+app.mount("/static", StaticFiles(directory=frontend_dir), name="static")
 
-# # Add the REDIZO of the school you want to inspect (e.g., '600005542')
-# target_redizo = '600006000' 
 
-# # Filter for this specific school in the year 2024
-# test_school = df_applications[(df_applications['REDIZO'] == target_redizo) & (df_applications['ROK'] == 2024)]
+@app.get("/")
+def serve_index():
+    return FileResponse(os.path.join(frontend_dir, "index.html"))
 
-# # Print crucial columns to identify discrepancies
-# columns_to_compare = ['OBOR', 'ZAMERENI OBORU', 'FORMA VZDELAVANI', 'DELKA STUDIA', 'KAPACITA', 'PRIHLASKY CELKEM']
 
-# print(test_school[columns_to_compare])
+@app.get("/{page}.html")
+def serve_pages(page: str):
+    file_path = os.path.join(frontend_dir, f"{page}.html")
+    if os.path.exists(file_path):
+        return FileResponse(file_path)
+    return {"error": "Stránka nenalezena"}

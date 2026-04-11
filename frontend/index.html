@@ -165,7 +165,7 @@
             });
 
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/maturita/trend');
+                const response = await fetch('/api/maturita/trend');
                 const data = await response.json();
 
                 const years = data.map(d => d.rok);
@@ -242,7 +242,7 @@
 
         async function fetchDashboardStats() {
             try {
-                const response = await fetch('http://127.0.0.1:8000/api/statistiky');
+                const response = await fetch('/api/statistiky');
                 const data = await response.json();
                 
                 // Přepíše text "Načítám..." číslem z Pythonu

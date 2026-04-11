@@ -315,7 +315,7 @@
             setupDropdown('B');
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/seznam_kraju');
+                const res = await fetch('/api/seznam_kraju');
                 const regions = await res.json();
                 const options = '<option value="">-- Vyberte kraj --</option>' + regions.map(k => `<option value="${k}">${k}</option>`).join('');
                 document.getElementById('kraj-A').innerHTML = options;
@@ -345,7 +345,7 @@
                 textSpan.innerText = 'NAČÍTÁM DATA...';
                 textSpan.classList.add('text-gray-500');
                 
-                const res = await fetch(`http://127.0.0.1:8000/api/seznam_skol/${encodeURIComponent(region)}`);
+                const res = await fetch(`/api/seznam_skol/${encodeURIComponent(region)}`);
                 stateData[side].schools = await res.json();
                 
                 btn.disabled = false;
@@ -368,7 +368,7 @@
             }
 
             try {
-                const res = await fetch(`http://127.0.0.1:8000/api/skola/detail/${redizo}`);
+                const res = await fetch(`/api/skola/detail/${redizo}`);
                 const data = await res.json();
                 
                 let schoolName = "Škola";
