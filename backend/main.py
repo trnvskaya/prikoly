@@ -7,7 +7,6 @@ import json
 import os
 from typing import Optional, List, Dict, Any
 
-
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(os.path.dirname(CURRENT_DIR), "data")
 
@@ -25,16 +24,33 @@ app.add_middleware(
 )
 
 # ==========================================
-# DATA LOADING
+# DATA LOADING (100% IN-MEMORY)
 # ==========================================
-print("Loading Parquet files into memory...")
+print("Loading data files into memory...")
+
+# Globální proměnné pro JSON data (nastavíme prázdné pro případ chyby)
+priority_data_in_memory = {}
+tasks_data_in_memory = []
 
 try:
+    # 1. Načtení Parquet souborů
     df_applications = pd.read_parquet(os.path.join(DATA_DIR, "jpz_prihlasky_agregovana.parquet"))
     df_results = pd.read_parquet(os.path.join(DATA_DIR, "jpz_vysledky_agregovana.parquet"))
     df_graduation = pd.read_parquet(os.path.join(DATA_DIR, "maturita_agregovana_20_25.parquet"))
     df_graduation_detailed = pd.read_parquet(os.path.join(DATA_DIR, "maturita_polozkova_20_25.parquet"))
-    print("Data successfully loaded! Server is running.")
+    
+    # 2. Načtení JSON souborů do RAM
+    priority_file = os.path.join(DATA_DIR, 'skoly_priority.json')
+    if os.path.exists(priority_file):
+        with open(priority_file, 'r', encoding='utf-8') as f:
+            priority_data_in_memory = json.load(f)
+            
+    tasks_file = os.path.join(DATA_DIR, 'ulohy_uspesnost.json')
+    if os.path.exists(tasks_file):
+        with open(tasks_file, 'r', encoding='utf-8') as f:
+            tasks_data_in_memory = json.load(f)
+            
+    print("Data successfully loaded! Server is running in-memory.")
 except Exception as e:
     print(f"Error loading datasets: {e}")
 
@@ -85,7 +101,6 @@ def get_regions_list():
     return sorted(regions)
 
 
-
 @app.get("/api/seznam_skol/{target_region}", response_model=List[Dict[str, Any]])
 def get_schools_by_region(target_region: str):
     """Returns a list of unique schools for a specific region, handling historical name changes."""
@@ -120,16 +135,8 @@ def get_school_profile(target_redizo: str):
     # 3. Graduation data (Success rate)
     graduation = df_graduation[df_graduation['redizo'] == target_redizo]
 
-    # 4. Priority data from DiPSy (Načítáno dynamicky při každém dotazu)
-    # 4. Priority data from DiPSy
-    priority_data = []
-    priority_file = os.path.join(DATA_DIR, 'skoly_priority.json')
-    try:
-        with open(priority_file, 'r', encoding='utf-8') as f:
-            all_priorities = json.load(f)
-            priority_data = all_priorities.get(target_redizo, [])
-    except FileNotFoundError:
-        print(f"Varování: Soubor '{priority_file}' nebyl nalezen.")
+    # 4. Priority data from DiPSy (Z paměti, bez čtení z disku)
+    priority_data = priority_data_in_memory.get(target_redizo, [])
 
     # Package into a single dictionary. Using .fillna("") to prevent JSON serialization errors.
     return {
@@ -152,45 +159,40 @@ async def get_tasks_analysis(
 ):
     """
     Analyzes and filters individual task difficulty based on exact parameters.
-    Uses 'alias' so the frontend can still use Czech query parameters.
+    Reads directly from in-memory JSON data.
     """
-    try:
-        tasks_file = os.path.join(DATA_DIR, 'ulohy_uspesnost.json')
-        with open(tasks_file, 'r', encoding='utf-8') as file:
-            tasks_data = json.load(file)
-            
-        # 1. Base filters (Exam type and Subject)
-        filtered_tasks = [d for d in tasks_data if d["zkouska"] == exam and d["predmet"] == subject]
+    if not tasks_data_in_memory:
+        return [{"error": "Source data for tasks analysis is missing in memory."}]
         
-        # Filter by Year
-        if year:
-            filtered_tasks = [d for d in filtered_tasks if d["rok"] == year]
-            
-        # 2. Filter by Study Length (Applies only to high school admissions - JPZ)
-        if study_length and study_length != "" and exam == "JPZ":
-            filtered_tasks = [d for d in filtered_tasks if str(d["delka_studia"]) == str(study_length)]
-            
-        # 3. Smart filter for Terms (Resolves CERMAT's inconsistent naming conventions)
-        if term and term != "":
-            if term == "1":
-                # Matches: 1, A, jarní (spring), řádný (regular)
-                search_keywords = ["1", "a", "jarní", "radny", "řádný", "j"]
-            else:
-                # Matches: 2, B, podzimní (autumn), náhradní (substitute)
-                search_keywords = ["2", "b", "podzimní", "nahradni", "náhradní", "p"]
-                
-            filtered_tasks = [
-                d for d in filtered_tasks 
-                if any(word in str(d["termin"]).lower() for word in search_keywords)
-            ]
-            
-        # Sort by success rate ascending (Hardest first)
-        filtered_tasks.sort(key=lambda x: x["uspesnost"])
+    # Využíváme data načtená v RAM
+    filtered_tasks = [d for d in tasks_data_in_memory if d.get("zkouska") == exam and d.get("predmet") == subject]
+    
+    # Filter by Year
+    if year:
+        filtered_tasks = [d for d in filtered_tasks if d.get("rok") == year]
         
-        return filtered_tasks
+    # Filter by Study Length (Applies only to high school admissions - JPZ)
+    if study_length and study_length != "" and exam == "JPZ":
+        filtered_tasks = [d for d in filtered_tasks if str(d.get("delka_studia")) == str(study_length)]
         
-    except FileNotFoundError:
-        return [{"error": "Source file 'ulohy_uspesnost.json' was not found."}]
+    # Smart filter for Terms (Resolves CERMAT's inconsistent naming conventions)
+    if term and term != "":
+        if term == "1":
+            # Matches: 1, A, jarní (spring), řádný (regular)
+            search_keywords = ["1", "a", "jarní", "radny", "řádný", "j"]
+        else:
+            # Matches: 2, B, podzimní (autumn), náhradní (substitute)
+            search_keywords = ["2", "b", "podzimní", "nahradni", "náhradní", "p"]
+            
+        filtered_tasks = [
+            d for d in filtered_tasks 
+            if any(word in str(d.get("termin", "")).lower() for word in search_keywords)
+        ]
+        
+    # Sort by success rate ascending (Hardest first)
+    filtered_tasks.sort(key=lambda x: x.get("uspesnost", 0))
+    
+    return filtered_tasks
 
 
 # ==========================================
@@ -203,9 +205,8 @@ async def get_graduation_trend():
     for Czech Language and Mathematics over the years.
     """
     try:
-        # Tady opět využijeme dynamickou cestu
-        grad_file = os.path.join(DATA_DIR, 'maturita_agregovana_20_25.parquet')
-        df_grad = pd.read_parquet(grad_file)
+        # Využíváme DataFrame načtený v RAM (kopii)
+        df_grad = df_graduation.copy()
         
         # 1. DATA CLEANING: Ensure string percentages are converted to valid floats
         numeric_columns = [
@@ -256,15 +257,15 @@ async def get_graduation_trend():
         print(f"Error in graduation trend endpoint: {e}")
         return []
 
-
+# ==========================================
+# FRONTEND MOUNTING & ROUTING
+# ==========================================
 frontend_dir = os.path.join(os.path.dirname(CURRENT_DIR), "frontend")
 app.mount("/static", StaticFiles(directory=frontend_dir), name="static")
-
 
 @app.get("/")
 def serve_index():
     return FileResponse(os.path.join(frontend_dir, "index.html"))
-
 
 @app.get("/{page}.html")
 def serve_pages(page: str):

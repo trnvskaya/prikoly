@@ -446,9 +446,25 @@
             let pri = dLatest.reduce((s, d) => s + (parseInt(d['PRIHLASKY CELKEM']) || 0), 0);
             let ind = dLatest.reduce((s, d) => s + (parseFloat(d['INDEX POPTAVKY']) || 0), 0) / (dLatest.length || 1);
             
+            // --- OPRAVENÁ LOGIKA MATURITY (START) ---
             let mat = 0;
-            let mData = (data.maturity || []).filter(d => d.termin === 'jaro' || d.termin === 'komplet').sort((a,b) => a.rok - b.rok);
-            if(mData.length > 0) mat = parseFloat(mData[mData.length-1].spolecna_cast_mz_celkem_podil_uspesnych_pct) || 0;
+            let schoolData = (data.maturity || []).filter(d => 
+                d.trideni !== 'redizo_obor' && (!d.smo16 || d.smo16 === 'CELKEM')
+            );
+
+            if (schoolData.length > 0) {
+                const maxYear = Math.max(...schoolData.map(d => parseInt(d.rok)));
+                const latestYearData = schoolData.filter(d => parseInt(d.rok) === maxYear);
+
+                let finalRecord = latestYearData.find(d => d.termin === 'komplet') || 
+                                latestYearData.find(d => d.termin === 'jaro') || 
+                                latestYearData[0];
+
+                if (finalRecord) {
+                    mat = parseFloat(finalRecord.spolecna_cast_mz_celkem_podil_uspesnych_pct) || 0;
+                }
+            }
+            // --- OPRAVENÁ LOGIKA MATURITY (KONEC) ---
 
             let jpz_cj = '-', jpz_ma = '-';
             if(data.prijimacky && data.prijimacky.length > 0) {
@@ -462,7 +478,7 @@
             }
 
             return { kap, pri, ind, mat, jpz_cj, jpz_ma, rok: maxRokZajem };
-        }
+}
 
         function getAddressString(info, name) {
             if (!info) return name;
