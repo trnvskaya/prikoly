@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -6,6 +7,11 @@ import pandas as pd
 import json
 import os
 from typing import Optional, List, Dict, Any
+
+# ==========================================
+# LOGGING CONFIGURATION
+# ==========================================
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(os.path.dirname(CURRENT_DIR), "data")
@@ -26,20 +32,20 @@ app.add_middleware(
 # ==========================================
 # DATA LOADING (100% IN-MEMORY)
 # ==========================================
-print("Loading data files into memory...")
+logging.info("Loading data files into memory...")
 
-# Globální proměnné pro JSON data (nastavíme prázdné pro případ chyby)
+# Global variables for JSON data (initialized empty as a fallback)
 priority_data_in_memory = {}
 tasks_data_in_memory = []
 
 try:
-    # 1. Načtení Parquet souborů
+    # 1. Load Parquet files
     df_applications = pd.read_parquet(os.path.join(DATA_DIR, "jpz_prihlasky_agregovana.parquet"))
     df_results = pd.read_parquet(os.path.join(DATA_DIR, "jpz_vysledky_agregovana.parquet"))
     df_graduation = pd.read_parquet(os.path.join(DATA_DIR, "maturita_agregovana_20_25.parquet"))
     df_graduation_detailed = pd.read_parquet(os.path.join(DATA_DIR, "maturita_polozkova_20_25.parquet"))
     
-    # 2. Načtení JSON souborů do RAM
+    # 2. Load JSON files into RAM
     priority_file = os.path.join(DATA_DIR, 'skoly_priority.json')
     if os.path.exists(priority_file):
         with open(priority_file, 'r', encoding='utf-8') as f:
@@ -50,9 +56,9 @@ try:
         with open(tasks_file, 'r', encoding='utf-8') as f:
             tasks_data_in_memory = json.load(f)
             
-    print("Data successfully loaded! Server is running in-memory.")
+    logging.info("Data successfully loaded! Server is running in-memory.")
 except Exception as e:
-    print(f"Error loading datasets: {e}")
+    logging.error(f"Error loading datasets: {e}")
 
 
 # ==========================================
@@ -61,15 +67,15 @@ except Exception as e:
 @app.get("/api/statistiky", response_model=Dict[str, str])
 def get_dashboard_stats():
     """
-    Dynamicky vypočítá celkový počet analyzovaných záznamů.
+    Dynamically calculates the total number of analyzed records.
     """
-    celkovy_pocet = len(df_graduation_detailed)
+    total_count = len(df_graduation_detailed)
 
-    # Zformátuje číslo pro hezčí zobrazení (přidá mezery jako oddělovače tisíců)
-    formatovane_cislo = f"{celkovy_pocet:,}".replace(",", " ")
+    # Format the number for better readability (adds spaces as thousands separators)
+    formatted_number = f"{total_count:,}".replace(",", " ")
     
     return {
-        "testy": formatovane_cislo
+        "testy": formatted_number
     }
 
 
@@ -106,14 +112,14 @@ def get_schools_by_region(target_region: str):
     """Returns a list of unique schools for a specific region, handling historical name changes."""
     df_region = df_applications[df_applications['KRAJ'] == target_region]
     
-    # 1. Pokud máme sloupec ROK, seřadíme data tak, aby nejnovější rok byl nahoře
+    # 1. If the YEAR column exists, sort data so the newest year is on top
     if 'ROK' in df_region.columns:
         df_region = df_region.sort_values(by=['REDIZO', 'ROK'], ascending=[True, False])
         
-    # 2. Odstraníme duplicity POUZE podle REDIZO (ponecháme první záznam, tedy ten nejnovější)
+    # 2. Remove duplicates strictly by REDIZO (keeping the first, i.e., newest record)
     schools = df_region[['REDIZO', 'NAZEV SKOLY']].drop_duplicates(subset=['REDIZO'], keep='first')
     
-    # 3. Seřadíme abecedně pro zobrazení v roletce
+    # 3. Sort alphabetically for the frontend dropdown menu
     schools = schools.sort_values('NAZEV SKOLY')
     
     return schools.to_dict(orient="records")
@@ -135,7 +141,7 @@ def get_school_profile(target_redizo: str):
     # 3. Graduation data (Success rate)
     graduation = df_graduation[df_graduation['redizo'] == target_redizo]
 
-    # 4. Priority data from DiPSy (Z paměti, bez čtení z disku)
+    # 4. Priority data from DiPSy (Loaded directly from RAM)
     priority_data = priority_data_in_memory.get(target_redizo, [])
 
     # Package into a single dictionary. Using .fillna("") to prevent JSON serialization errors.
@@ -164,7 +170,7 @@ async def get_tasks_analysis(
     if not tasks_data_in_memory:
         return [{"error": "Source data for tasks analysis is missing in memory."}]
         
-    # Využíváme data načtená v RAM
+    # Use data pre-loaded in RAM
     filtered_tasks = [d for d in tasks_data_in_memory if d.get("zkouska") == exam and d.get("predmet") == subject]
     
     # Filter by Year
@@ -189,7 +195,7 @@ async def get_tasks_analysis(
             if any(word in str(d.get("termin", "")).lower() for word in search_keywords)
         ]
         
-    # Sort by success rate ascending (Hardest first)
+    # Sort by success rate ascending (Hardest tasks first)
     filtered_tasks.sort(key=lambda x: x.get("uspesnost", 0))
     
     return filtered_tasks
@@ -205,7 +211,7 @@ async def get_graduation_trend():
     for Czech Language and Mathematics over the years.
     """
     try:
-        # Využíváme DataFrame načtený v RAM (kopii)
+        # Work with a copy of the DataFrame loaded in RAM
         df_grad = df_graduation.copy()
         
         # 1. DATA CLEANING: Ensure string percentages are converted to valid floats
@@ -254,7 +260,7 @@ async def get_graduation_trend():
         return trend_df.round(1).to_dict(orient='records')
         
     except Exception as e:
-        print(f"Error in graduation trend endpoint: {e}")
+        logging.error(f"Error in graduation trend endpoint: {e}")
         return []
 
 # ==========================================

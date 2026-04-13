@@ -28,7 +28,8 @@
         }
         
         .border-hairline { border-color: rgba(255, 255, 255, 0.08); }
-        /* Custom scrollbar pro WebKit (Chrome, Edge, Safari) */
+        
+        /* Custom scrollbar for WebKit (Chrome, Edge, Safari) */
         ::-webkit-scrollbar { 
             width: 6px; 
             height: 6px; 
@@ -45,7 +46,7 @@
             background: rgba(255, 255, 255, 0.25); 
         }
 
-        /* Custom scrollbar pro Firefox */
+        /* Custom scrollbar for Firefox */
         * {
             scrollbar-width: thin;
             scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
@@ -152,10 +153,14 @@
     </div>
 
     <script>
+        /**
+         * Fetches data from the API and renders the national graduation trend chart.
+         */
         async function drawTrendChart() {
             const canvas = document.getElementById('maturita-trend-graf');
             const myChart = echarts.init(canvas);
 
+            // Display a custom loading state matching the app's dark theme
             myChart.showLoading({
                 text: 'FETCHING DATA...',
                 color: '#fff',
@@ -165,15 +170,18 @@
             });
 
             try {
+                // Fetch pre-calculated weighted averages from the FastAPI backend
                 const response = await fetch('/api/maturita/trend');
                 const data = await response.json();
 
+                // Extract data series for ECharts
                 const years = data.map(d => d.rok);
                 const avgCz = data.map(d => d.cj_prumer);
                 const avgMath = data.map(d => d.ma_prumer);
 
                 myChart.hideLoading();
 
+                // ECharts Configuration Object
                 const chartOptions = {
                     backgroundColor: 'transparent',
                     tooltip: {
@@ -229,31 +237,36 @@
                     ]
                 };
 
+                // Render the chart and handle responsive resizing
                 myChart.setOption(chartOptions);
                 window.addEventListener('resize', () => myChart.resize());
 
             } catch (error) {
-                console.error("Chyba:", error);
+                console.error("Failed to load chart data:", error);
                 myChart.hideLoading();
             }
         }
 
+        // Initialize the chart
         drawTrendChart();
 
+        /**
+         * Fetches total analyzed records count to display dynamically in the header.
+         */
         async function fetchDashboardStats() {
             try {
                 const response = await fetch('/api/statistiky');
                 const data = await response.json();
                 
-                // Přepíše text "Načítám..." číslem z Pythonu
+                // Replace the "Načítám..." placeholder with the exact number from the backend
                 document.getElementById('stat-testy').innerText = data.testy + ' záznamů';
             } catch (error) {
-                console.error("Nepodařilo se načíst statistiky:", error);
+                console.error("Failed to fetch dashboard statistics:", error);
                 document.getElementById('stat-testy').innerText = "Data nedostupná";
             }
         }
 
-        // Zavoláme funkci po načtení
+        // Fetch statistics immediately upon script execution
         fetchDashboardStats();
     </script>
 </body>

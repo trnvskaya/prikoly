@@ -17,6 +17,7 @@
         .font-mono { font-family: 'JetBrains Mono', monospace; }
         .border-hairline { border-color: rgba(255, 255, 255, 0.08); }
         
+        /* Custom styling for select elements */
         select {
             appearance: none;
             background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
@@ -25,6 +26,7 @@
             background-size: 1em;
         }
 
+        /* Custom scrollbars */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); border-radius: 8px; }
         ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 8px; }
@@ -48,9 +50,6 @@
                 <a href="srovnani.html" class="text-white">Srovnávač</a>
             </div>
             </div>
-            <!-- <div class="flex items-center gap-4">
-                <span class="font-mono text-[10px] uppercase text-gray-600 border border-gray-800 px-2 py-1 rounded">Aktivní Databáze</span>
-            </div> -->
         </div>
     </nav>
 
@@ -62,6 +61,7 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16 relative z-30">
+            
             <div class="space-y-4">
                 <div class="flex items-center gap-3 mb-2">
                     <div class="w-3 h-3 rounded-full bg-indigo-400"></div>
@@ -84,7 +84,7 @@
                                    class="w-full bg-[#111] border border-gray-800 rounded-[4px] p-2 text-[13px] text-gray-200 outline-none focus:border-indigo-500 transition-colors">
                         </div>
                         <div id="options-skola-A" class="overflow-y-auto flex-grow bg-[#0a0a0a]">
-                        </div>
+                            </div>
                     </div>
                 </div>
             </div>
@@ -111,7 +111,7 @@
                                    class="w-full bg-[#111] border border-gray-800 rounded-[4px] p-2 text-[13px] text-gray-200 outline-none focus:border-teal-500 transition-colors">
                         </div>
                         <div id="options-skola-B" class="overflow-y-auto flex-grow bg-[#0a0a0a]">
-                        </div>
+                             </div>
                     </div>
                 </div>
             </div>
@@ -120,6 +120,7 @@
         <div id="srovnani-kontejner" style="display: none;" class="space-y-16 relative z-10">
             
             <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-stretch gap-8 mb-8">
+                
                 <div class="bg-[#0a0a0a] border border-hairline rounded-xl p-8 flex flex-col shadow-lg">
                     <div class="min-h-[70px] mb-4">
                         <h2 id="metric-nazev-A" class="text-white font-medium text-xl mb-1 tracking-tight leading-snug">Instituce A</h2>
@@ -190,9 +191,11 @@
     </footer>
 
     <script>
+        // Initialize ECharts instances
         const chartRadar = echarts.init(document.getElementById('graf-radar'));
         const chartTrend = echarts.init(document.getElementById('graf-trend'));
         
+        // Data stores and name bindings for rendering
         let dataA = null;
         let dataB = null;
         
@@ -201,6 +204,7 @@
         let graphNameA = 'Instituce A';
         let graphNameB = 'Instituce B';
 
+        // Global Chart Styling Constants
         const COLOR_A = '#818cf8'; 
         const COLOR_B = '#2dd4bf'; 
         const TEXT_COLOR = '#a1a1aa'; 
@@ -218,16 +222,22 @@
             }
         };
 
+        // URL State Management
         const urlParams = new URLSearchParams(window.location.search);
         let initS1 = urlParams.get('s1');
         let initS2 = urlParams.get('s2');
 
-        // State pro vyhledávače
+        // State holder for active dropdown options
         const stateData = {
             'A': { schools: [] },
             'B': { schools: [] }
         };
 
+        // --- SMART DROPDOWN LOGIC ---
+
+        /**
+         * Initializes interaction logic for the custom dropdown menus (Institutions A and B).
+         */
         function setupDropdown(side) {
             const btn = document.getElementById(`btn-skola-${side}`);
             const dropdown = document.getElementById(`dropdown-skola-${side}`);
@@ -247,12 +257,14 @@
                 }
             });
 
+            // Close dropdown if clicked outside
             document.addEventListener('click', (e) => {
                 if (!btn.contains(e.target) && !dropdown.contains(e.target)) {
                     closeDropdown(side);
                 }
             });
 
+            // Filter institutions dynamically via search input
             search.addEventListener('input', (e) => {
                 const term = e.target.value.toLowerCase().trim();
                 const filtered = stateData[side].schools.filter(s => {
@@ -271,6 +283,9 @@
             dropdown.classList.remove('flex');
         }
 
+        /**
+         * Renders the HTML options inside the specific custom dropdown container.
+         */
         function renderOptionsList(side, schools) {
             const container = document.getElementById(`options-skola-${side}`);
             if (schools.length === 0) {
@@ -301,6 +316,9 @@
             }).join('');
         }
 
+        /**
+         * Handles the selection of a specific school from the dropdown.
+         */
         window.onSelectSchool = function(side, redizo, name) {
             const textSpan = document.getElementById(`text-skola-${side}`);
             textSpan.innerText = name;
@@ -310,6 +328,11 @@
             loadSchoolProfile(side, redizo, false);
         };
 
+        // --- DATA FETCHING & SYNCHRONIZATION ---
+
+        /**
+         * Orchestrates initial state load: fetches available regions and parses URL params.
+         */
         async function initialize() {
             setupDropdown('A');
             setupDropdown('B');
@@ -321,12 +344,16 @@
                 document.getElementById('kraj-A').innerHTML = options;
                 document.getElementById('kraj-B').innerHTML = options;
 
+                // Load initial state if URL params are present
                 if(initS1) loadSchoolProfile('A', initS1, true);
                 if(initS2) loadSchoolProfile('B', initS2, true);
 
-            } catch (e) { console.error("API Error:", e); }
+            } catch (e) { console.error("API Error (Regions):", e); }
         }
 
+        /**
+         * Fetches a list of schools based on the selected region.
+         */
         async function loadSchoolsForRegion(side, region) {
             const btn = document.getElementById(`btn-skola-${side}`);
             const textSpan = document.getElementById(`text-skola-${side}`);
@@ -352,13 +379,17 @@
                 textSpan.innerText = '-- Vyberte instituci --';
                 
             } catch (e) { 
-                console.error("API Error:", e); 
+                console.error("API Error (Schools by Region):", e); 
             }
         }
 
+        /**
+         * Fetches complete dataset for the selected school and triggers comparison rendering.
+         */
         async function loadSchoolProfile(side, redizo, isInit = false) {
             if (!redizo) return;
             
+            // State Management: Update URL parameters dynamically without reload
             if (!isInit) {
                 if (side === 'A') initS1 = redizo; else initS2 = redizo;
                 const newUrl = new URL(window.location);
@@ -389,12 +420,14 @@
                         fullDisplayName += ` (ID: ${info.REDIZO})`;
                     }
 
+                    // Create a unique name to prevent collisions in the radar chart legend
                     if (addendum.length > 0) {
                         uniqueGraphName = `${schoolName} (${addendum[0]})`;
                     } else {
                         uniqueGraphName = `${schoolName} (${info.REDIZO})`;
                     }
 
+                    // Populate initial UI state if loaded from URL parameter
                     if (isInit) {
                         const region = info.KRAJ || info['KRAJ'];
                         if (region) {
@@ -418,6 +451,7 @@
                 
                 document.getElementById(`metric-nazev-${side}`).innerText = schoolName; 
 
+                // Store fetched data in global state
                 if (side === 'A') { 
                     dataA = data; 
                     nameA = schoolName; 
@@ -428,6 +462,7 @@
                     graphNameB = uniqueGraphName;
                 }
 
+                // Precaution against exact name overlaps in charts
                 if (graphNameA === graphNameB && dataA && dataB) {
                     graphNameA += " (A)";
                     graphNameB += " (B)";
@@ -437,25 +472,34 @@
             } catch (e) { console.error(e); }
         }
 
+        // --- METRICS CALCULATION & RENDERING ---
+
+        /**
+         * Extracts and calculates core KPIs from raw school data payload.
+         */
         function extractLatestMetrics(data) {
             if(!data || !data.zajem || data.zajem.length === 0) return { kap: 0, pri: 0, ind: 0, mat: 0, jpz_cj: '-', jpz_ma: '-' };
             
+            // Interest and Capacity Metrics
             const maxRokZajem = Math.max(...data.zajem.map(d => parseInt(d.ROK) || 0));
             const dLatest = data.zajem.filter(d => parseInt(d.ROK) === maxRokZajem);
             let kap = dLatest.reduce((s, d) => s + (parseInt(d.KAPACITA) || 0), 0);
             let pri = dLatest.reduce((s, d) => s + (parseInt(d['PRIHLASKY CELKEM']) || 0), 0);
             let ind = dLatest.reduce((s, d) => s + (parseFloat(d['INDEX POPTAVKY']) || 0), 0) / (dLatest.length || 1);
             
-            // --- OPRAVENÁ LOGIKA MATURITY (START) ---
+            // --- FIXED GRADUATION METRICS LOGIC ---
             let mat = 0;
+            // 1. Filter only aggregated school data (preventing specific vocational distortions)
             let schoolData = (data.maturity || []).filter(d => 
                 d.trideni !== 'redizo_obor' && (!d.smo16 || d.smo16 === 'CELKEM')
             );
 
             if (schoolData.length > 0) {
+                // 2. Identify the most recent year
                 const maxYear = Math.max(...schoolData.map(d => parseInt(d.rok)));
                 const latestYearData = schoolData.filter(d => parseInt(d.rok) === maxYear);
 
+                // 3. CRITICAL: Prioritize 'komplet' (all terms combined) over just 'jaro' (spring term)
                 let finalRecord = latestYearData.find(d => d.termin === 'komplet') || 
                                 latestYearData.find(d => d.termin === 'jaro') || 
                                 latestYearData[0];
@@ -464,8 +508,9 @@
                     mat = parseFloat(finalRecord.spolecna_cast_mz_celkem_podil_uspesnych_pct) || 0;
                 }
             }
-            // --- OPRAVENÁ LOGIKA MATURITY (KONEC) ---
+            // --- END OF FIX ---
 
+            // Minimum Admission Points (JPZ)
             let jpz_cj = '-', jpz_ma = '-';
             if(data.prijimacky && data.prijimacky.length > 0) {
                 const maxRokJPZ = Math.max(...data.prijimacky.map(d => parseInt(d.ROK) || 0));
@@ -478,8 +523,11 @@
             }
 
             return { kap, pri, ind, mat, jpz_cj, jpz_ma, rok: maxRokZajem };
-}
+        }
 
+        /**
+         * Helper function to construct a readable address string.
+         */
         function getAddressString(info, name) {
             if (!info) return name;
             if (info.ULICE && info.OBEC) return `${info.ULICE}, ${info.OBEC}`;
@@ -487,12 +535,16 @@
             return name;
         }
 
+        /**
+         * Master rendering function. Triggers only if both side A and B data are loaded.
+         */
         function checkAndRender() {
             if (!dataA || !dataB) return; 
             
             const container = document.getElementById('srovnani-kontejner');
             if (container.style.display === 'none') {
                 container.style.display = 'block';
+                // Trigger resize recalculation for ECharts after display unhiding
                 chartRadar.resize();
                 chartTrend.resize();
             }
@@ -500,6 +552,7 @@
             const metA = extractLatestMetrics(dataA);
             const metB = extractLatestMetrics(dataB);
 
+            // Populate DOM Nodes with Extracted KPI Data
             document.getElementById('metric-A-maturita').innerText = isNaN(metA.mat) ? '-' : metA.mat.toFixed(1) + '%';
             document.getElementById('metric-A-index').innerText = isNaN(metA.ind) ? '-' : metA.ind.toFixed(2) + 'x';
             document.getElementById('metric-A-jpz-cj').innerText = metA.jpz_cj;
@@ -510,12 +563,14 @@
             document.getElementById('metric-B-jpz-cj').innerText = metB.jpz_cj;
             document.getElementById('metric-B-jpz-ma').innerText = metB.jpz_ma;
 
+            // Generate Address Maps Links
             const infoA = dataA.zajem && dataA.zajem.length > 0 ? dataA.zajem[0] : null;
             const infoB = dataB.zajem && dataB.zajem.length > 0 ? dataB.zajem[0] : null;
 
             const addressA = getAddressString(infoA, nameA);
             const addressB = getAddressString(infoB, nameB);
 
+            // Maps Integration: Direct Pin drops
             const linkA = document.getElementById('adresa-A');
             linkA.innerText = addressA;
             linkA.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressA)}`;
@@ -526,6 +581,7 @@
             linkB.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressB)}`;
             linkB.classList.remove('hidden');
 
+            // Maps Integration: Directions (Navigates from School A to School B)
             const sharedMap = document.getElementById('mapa-spolecna');
             if (sharedMap) {
                 const origin = encodeURIComponent(addressA);
@@ -533,12 +589,14 @@
                 sharedMap.href = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}`;
             }
 
+            // Radar Chart Scale Adjustments (Dynamic maxima)
             const maxKap = Math.max(metA.kap, metB.kap, 100) * 1.1;
             const maxInd = Math.max(metA.ind, metB.ind, 3) * 1.1;
 
             const radarValsA = [metA.kap, metA.mat, metA.ind, metA.pri];
             const radarValsB = [metB.kap, metB.mat, metB.ind, metB.pri];
 
+            // Render Radar Chart
             chartRadar.setOption({
                 ...echartTheme,
                 tooltip: {
@@ -587,6 +645,7 @@
                 }]
             });
 
+            // Demand Trend Bar Chart Aggregation Logic
             let yearsSet = new Set();
             const aggregateData = (data) => {
                 let res = {};
@@ -598,6 +657,7 @@
                 });
                 return res;
             };
+            
             const trendA = aggregateData(dataA);
             const trendB = aggregateData(dataB);
             
@@ -608,6 +668,7 @@
             const absoluteMax = Math.max(...seriesDataA, ...seriesDataB, 3) * 1.1;
             const yMaxTrend = Math.ceil(absoluteMax * 2) / 2;
 
+            // Render Trend Chart
             chartTrend.setOption({
                 ...echartTheme,
                 tooltip: { ...echartTheme.tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -627,6 +688,7 @@
             });
         }
 
+        // Global Event Listeners for cascading filters and responsive resizing
         document.getElementById('kraj-A').addEventListener('change', e => loadSchoolsForRegion('A', e.target.value));
         document.getElementById('kraj-B').addEventListener('change', e => loadSchoolsForRegion('B', e.target.value));
         
@@ -637,6 +699,7 @@
             }
         });
 
+        // Kickoff Application
         initialize();
     </script>
 </body>

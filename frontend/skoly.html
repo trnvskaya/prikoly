@@ -25,7 +25,7 @@
         }
         .border-hairline { border-color: rgba(255, 255, 255, 0.08); }
         
-        /* Custom styl pro selecty */
+        /* Custom styling for select elements */
         select {
             appearance: none;
             background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
@@ -34,11 +34,12 @@
             background-size: 1em;
         }
 
-        /* Custom scrollbar pro WebKit (Chrome, Edge, Safari) */
+        /* Custom scrollbar for WebKit (Chrome, Edge, Safari) */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); border-radius: 8px; }
         ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 8px; }
         ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+        /* Custom scrollbar for Firefox */
         * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.15) transparent; }
     </style>
 </head>
@@ -258,6 +259,7 @@
     </footer>
 
     <script>
+        // Initialize ECharts instances
         const chartStructure = echarts.init(document.getElementById('graf-struktura'));
         const chartDemand = echarts.init(document.getElementById('graf-zajem'));
         const chartMaturity = echarts.init(document.getElementById('graf-maturity'));
@@ -265,18 +267,22 @@
         const chartPriority = echarts.init(document.getElementById('graf-priority'));
         const chartDuvody = echarts.init(document.getElementById('graf-duvody'));
         
+        // URL State Management
         const urlParams = new URLSearchParams(window.location.search);
         let initRedizo = urlParams.get('redizo');
         
+        // Data stores
         let currentSchoolsData = [];
-        let globalPriorityData = null; // Cache pro JSON s prioritami
+        let globalPriorityData = null; // Cache for priority JSON data
 
+        // DOM Elements for custom dropdown
         const selectBtn = document.getElementById('custom-select-button');
         const selectText = document.getElementById('custom-select-text');
         const dropdown = document.getElementById('custom-select-dropdown');
         const searchInput = document.getElementById('custom-select-search');
         const optionsContainer = document.getElementById('custom-select-options');
 
+        // Global ECharts Theme Configuration
         const echartTheme = {
             backgroundColor: 'transparent',
             textStyle: { fontFamily: 'JetBrains Mono' },
@@ -289,7 +295,11 @@
             }
         };
 
-        // --- LOGIKA CHYTRÉHO DROPDOWNU ---
+        // --- SMART DROPDOWN LOGIC ---
+        
+        /**
+         * Toggles the visibility of the custom school selection dropdown.
+         */
         selectBtn.addEventListener('click', () => {
             if(selectBtn.disabled) return;
             const isHidden = dropdown.classList.contains('hidden');
@@ -305,6 +315,9 @@
             }
         });
 
+        /**
+         * Closes the custom dropdown if the user clicks outside of it.
+         */
         document.addEventListener('click', (e) => {
             if (!selectBtn.contains(e.target) && !dropdown.contains(e.target)) {
                 dropdown.classList.add('hidden');
@@ -312,6 +325,9 @@
             }
         });
 
+        /**
+         * Filters the school list based on user search input (by Name, REDIZO, or City).
+         */
         searchInput.addEventListener('input', (e) => {
             const term = e.target.value.toLowerCase().trim();
             const filtered = currentSchoolsData.filter(s => {
@@ -323,6 +339,9 @@
             renderOptionsList(filtered);
         });
 
+        /**
+         * Renders the HTML list of schools inside the custom dropdown.
+         */
         function renderOptionsList(schools) {
             if (schools.length === 0) {
                 optionsContainer.innerHTML = '<div class="p-3 text-[13px] text-gray-500 text-center italic">Nenalezeny žádné instituce.</div>';
@@ -334,6 +353,7 @@
                 if (s.OBEC || s.MISTO) addendum.push(s.OBEC || s.MISTO);
                 if (s.ULICE) addendum.push(s.ULICE);
                 
+                // Append context (city/street) or ID if address is missing
                 let displayName = name;
                 if (addendum.length > 0) {
                     displayName += ` (${addendum.join(', ')})`;
@@ -351,6 +371,9 @@
             }).join('');
         }
 
+        /**
+         * Handles the user's selection of a specific school.
+         */
         window.onSchoolSelect = function(redizo, name) {
             selectText.innerText = name;
             selectText.classList.remove('text-gray-500');
@@ -361,8 +384,11 @@
         };
 
 
-        // --- NAČÍTÁNÍ DAT ---
+        // --- DATA FETCHING & RENDERING ---
 
+        /**
+         * Fetches available regions from the API and populates the first select element.
+         */
         async function loadRegions() {
             try {
                 const response = await fetch('/api/seznam_kraju');
@@ -371,11 +397,14 @@
                 select.innerHTML = '<option value="">-- Vyberte kraj --</option>' + 
                     regions.map(r => `<option value="${r}">${r}</option>`).join('');
             } catch (e) { 
-                console.error("API Error (kraje):", e); 
+                console.error("API Error (Regions):", e); 
                 document.getElementById('vyber-kraj').innerHTML = '<option value="">CHYBA PŘIPOJENÍ</option>';
             }
         }
 
+        /**
+         * Fetches schools for the selected region and unlocks the school dropdown.
+         */
         async function loadSchoolsForRegion(region) {
             if (!region) { 
                 selectBtn.disabled = true; 
@@ -386,6 +415,7 @@
                 return; 
             }
             try {
+                // UI Loading state
                 selectBtn.disabled = true;
                 selectText.innerText = 'NAČÍTÁM DATA...';
                 selectText.classList.add('text-gray-500');
@@ -393,37 +423,45 @@
                 const response = await fetch(`/api/seznam_skol/${encodeURIComponent(region)}`);
                 currentSchoolsData = await response.json();
                 
+                // Unlock dropdown
                 selectBtn.disabled = false;
                 selectText.innerText = '-- Vyberte instituci --';
                 
             } catch (e) { 
-                console.error("API Error (školy pro kraj):", e); 
+                console.error("API Error (Schools by Region):", e); 
             }
         }
 
+        /**
+         * Fetches all comprehensive data for the selected school and renders all charts and tables.
+         */
         async function loadSchoolProfile(redizo, schoolName, isInit = false) {
             if (!redizo) return;
             
+            // State Management: Update URL parameters without reloading the page
             if (!isInit) {
                 const newUrl = new URL(window.location);
                 newUrl.searchParams.set('redizo', redizo);
                 window.history.replaceState({}, '', newUrl);
             }
 
+            // UI Transitions: Hide welcome screen, show dashboard
             document.getElementById('uvitaci-hlaska').style.display = 'none';
             document.getElementById('dashboard-kontejner').style.display = 'block';
             document.getElementById('nazev-vybrane-skoly').innerText = schoolName || "Načítám instituci...";
 
+            // Display loading overlay on all ECharts instances
             [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {
                 g.resize();
                 g.showLoading({ text: 'ZPRACOVÁVÁM...', color: '#fff', maskColor: 'transparent', textColor: '#666', fontFamily: 'JetBrains Mono' });
             });
 
             try {
-                // Hlavní API volání
+                // Main API Call fetching all aggregated data for the specific school
                 const response = await fetch(`/api/skola/detail/${redizo}`);
                 const data = await response.json();
 
+                // Hide loading overlay
                 [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {
                     g.hideLoading();
                 });
@@ -431,6 +469,7 @@
                 if(data.zajem && data.zajem.length > 0) {
                     const info = data.zajem[0];
                     
+                    // Construct precise display name
                     let actualName = info['NAZEV SKOLY'] || schoolName || "Neznámá instituce";
                     let addendum = [];
                     if (info.OBEC || info.MISTO) addendum.push(info.OBEC || info.MISTO);
@@ -443,6 +482,7 @@
 
                     document.getElementById('nazev-vybrane-skoly').innerText = actualName;
 
+                    // Handle initial load from URL parameter
                     if (isInit) {
                         const region = info.KRAJ || info['KRAJ']; 
                         if (region) {
@@ -460,6 +500,7 @@
                         }
                     }
 
+                    // Populate School Metadata Section (Address, Founder, ID)
                     document.getElementById('info-skola').classList.remove('hidden');
                     
                     let cleanAddress = "";
@@ -472,7 +513,7 @@
                     }
                     const addressLink = document.getElementById('info-adresa');
                     addressLink.innerText = cleanAddress;
-                    addressLink.href = `http://googleusercontent.com/maps.google.com/?q=${encodeURIComponent(cleanAddress)}`;
+                    addressLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanAddress)}`;
 
                     const founderMap = {
                         'Stat': 'Státní', 'Kraj': 'Krajská', 'Obec': 'Obecní', 'Cirkev': 'Církevní',
@@ -481,6 +522,7 @@
                     document.getElementById('info-zrizovatel').innerText = founderMap[info.ZRIZOVATEL || 'N/A'] || (info.ZRIZOVATEL || 'N/A');
                     document.getElementById('info-redizo-val').innerText = info.REDIZO;
                     
+                    // Extract latest KPI data
                     const allYears = data.zajem.map(d => parseInt(d.ROK) || 0);
                     const maxYear = Math.max(...allYears);
                     
@@ -498,7 +540,7 @@
                     let avgIndex = data.zajem.reduce((acc, curr) => acc + (parseFloat(curr['INDEX POPTAVKY']) || 0), 0) / data.zajem.length;
                     document.getElementById('kpi-index').innerText = isNaN(avgIndex) ? "-" : avgIndex.toFixed(2) + "x";
 
-                    // LOGIKA PRO DATA PŘIJÍMAČEK Z FASTAPI BACKENDU
+                    // --- DiPSy PRIORITY DATA LOGIC ---
                     if (data.priority_dipsy && data.priority_dipsy.length > 0) {
                         const pData = data.priority_dipsy.find(d => d.rok === 2025) || data.priority_dipsy[0];
                         const p = pData.priority || {};
@@ -515,6 +557,7 @@
                         document.getElementById('sekce-priority-kpi').style.display = 'block';
                         document.getElementById('sekce-priority-grafy').style.display = 'grid';
 
+                        // Render DiPSy Priority & Rejection Charts
                         requestAnimationFrame(() => {
                             chartPriority.resize();
                             chartDuvody.resize();
@@ -551,7 +594,7 @@
                             });
                         });
 
-
+                        // Map Backend Rejection reasons to UI labels
                         const dMap = {
                             "prijat_na_vyssi_prioritu": "Přijetí na vyšší prioritu",
                             "pro_nedostacujici_kapacitu": "Kapacitní důvody",
@@ -563,14 +606,13 @@
                             value: dObj[k]
                         })).filter(x => x.value > 0);
 
-
                     } else {
-                        // Pokud nemáme data pro danou školu v JSONu, schováme novou sekci
+                        // Hide DiPSy sections if data is unavailable for this school
                         document.getElementById('sekce-priority-kpi').style.display = 'none';
                         document.getElementById('sekce-priority-grafy').style.display = 'none';
                     }
 
-                    // Koláčový graf struktury oborů
+                    // --- PROGRAM STRUCTURE CHART (Donut) ---
                     const donutData = latestData.map(d => {
                         let n = d['ZAMERENI OBORU'] || d['OBOR'] || "Obor";
                         if (d['FORMA VZDELAVANI']) n += ` (${d['FORMA VZDELAVANI']})`;
@@ -596,7 +638,7 @@
                         }]
                     });
 
-                    // Tabulka historie
+                    // --- HISTORICAL DATA TABLE ---
                     let tbodyHtml = '';
                     let sortedDemand = [...data.zajem].sort((a,b) => b.ROK - a.ROK || (a.OBOR || '').localeCompare(b.OBOR || ''));
                     
@@ -631,7 +673,7 @@
                     document.getElementById('tabulka-oboru-telo').innerHTML = tbodyHtml;
                 }
 
-                // Vývoj poptávky
+                // --- DEMAND AND CAPACITY TREND CHART ---
                 const chartData = data.zajem.map(d => {
                     let n = d['ZAMERENI OBORU'] || d['OBOR'] || "Obor";
                     if (d['FORMA VZDELAVANI']) n += ` (${d['FORMA VZDELAVANI']})`;
@@ -681,9 +723,12 @@
                     ]
                 });
 
-                // Maturita
+                // --- MATURITY SUCCESS RATE CHART ---
+                // Data filtering logic ensuring accurate aggregated results for the whole school
                 let mDataMap = {};
                 (data.maturity || []).forEach(d => {
+                    // CRITICAL FIX: Exclude specific vocational program rows ('redizo_obor') 
+                    // and strictly require the 'CELKEM' (Total) marker to prevent skewed averages.
                     if (d.trideni === 'redizo_obor' || (d.smo16 && d.smo16 !== 'CELKEM')) return;
                     if (!mDataMap[d.rok]) mDataMap[d.rok] = [];
                     mDataMap[d.rok].push(d);
@@ -692,6 +737,7 @@
                 let mData = [];
                 Object.keys(mDataMap).forEach(rok => {
                     let records = mDataMap[rok];
+                    // CRITICAL FIX: Prioritize 'komplet' (whole year results including resits) over 'jaro' (Spring only)
                     let selectedRecord = records.find(r => r.termin === 'komplet') || records.find(r => r.termin === 'jaro') || records[0];
                     mData.push(selectedRecord);
                 });
@@ -736,7 +782,8 @@
                     }]
                 });
 
-                // Bodové hranice
+                // --- MINIMUM ADMISSION POINTS CHART ---
+                // Filter out empty or NaN point values to avoid chart rendering errors
                 let pData = (data.prijimacky || []).filter(d => d['CJ - min - prijati'] !== "" && d['CJ - min - prijati'] !== null && !isNaN(parseFloat(d['CJ - min - prijati'])));
                 pData.sort((a,b) => (a.ROK || 0) - (b.ROK || 0));
 
@@ -776,30 +823,36 @@
                 });
 
             } catch (e) { 
-                console.error("Chyba při renderu:", e);
+                console.error("Rendering Error:", e);
                 [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {
                     g.hideLoading();
                 });
             }
         }
         
+        // Event Listeners for dynamic resizing and region change
         document.getElementById('vyber-kraj').addEventListener('change', (e) => loadSchoolsForRegion(e.target.value));
         window.addEventListener('resize', () => { chartStructure.resize(); chartDemand.resize(); chartMaturity.resize(); chartPoints.resize(); chartPriority.resize(); chartDuvody.resize(); });
 
+        /**
+         * Initializes the application by loading regions and checking URL parameters for direct school routing.
+         */
         async function init() {
-            // Při inicializaci stáhneme i JSON s prioritami, abychom ho měli k dispozici pro render
+            // Note: priority JSON data loading was moved to the Backend to enhance performance and security
             // try {
             //     const prioRes = await fetch('data/skoly_priority.json');
             //     if (prioRes.ok) {
             //         globalPriorityData = await prioRes.json();
             //     } else {
-            //         console.warn("Soubor data/skoly_priority.json se nenačetl (chyba " + prioRes.status + ")");
+            //         console.warn("Priority JSON file could not be loaded. (Error " + prioRes.status + ")");
             //     }
             // } catch(e) { 
-            //     console.warn("Nepodařilo se najít JSON s prioritami.", e); 
+            //     console.warn("Failed to find Priority JSON file.", e); 
             // }
 
             await loadRegions();
+            
+            // If REDIZO parameter exists in URL, load specific school profile immediately
             if (initRedizo) {
                 loadSchoolProfile(initRedizo, "Načítám data školy...", true);
             }

@@ -26,6 +26,7 @@
         }
         .border-hairline { border-color: rgba(255, 255, 255, 0.08); }
         
+        /* Custom styling for select elements */
         select {
             appearance: none;
             background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
@@ -33,6 +34,8 @@
             background-position: right 0.7rem center;
             background-size: 1em;
         }
+        
+        /* Custom scrollbars */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); border-radius: 8px; }
         ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 8px; }
@@ -153,6 +156,9 @@
     </footer>
 
     <script>
+        /**
+         * Initializes filter values based on URL parameters to allow deep linking.
+         */
         function loadFiltersFromURL() {
             const urlParams = new URLSearchParams(window.location.search);
             
@@ -164,6 +170,9 @@
             if (urlParams.has('sort')) document.getElementById('filter-sort').value = urlParams.get('sort');
         }
 
+        /**
+         * Serializes current filter state into URL parameters.
+         */
         function saveFiltersToURL() {
             const exam = document.getElementById('filter-exam').value;
             const subject = document.getElementById('filter-subject').value;
@@ -183,9 +192,13 @@
             window.history.replaceState({}, '', newUrl);
         }
 
+        /**
+         * Fetches filtered item-level data from the API and renders the table.
+         */
         async function fetchTasks() {
             saveFiltersToURL();
 
+            // Retrieve current filter values
             const exam = document.getElementById('filter-exam').value;
             const subject = document.getElementById('filter-subject').value;
             const year = document.getElementById('filter-year').value;
@@ -194,6 +207,7 @@
             const sortOrder = document.getElementById('filter-sort').value;
             const tbody = document.getElementById('table-body');
 
+            // UI Logic: Disable "Study Length" filter if "Maturita" (MZ) is selected
             const lengthSelect = document.getElementById('filter-length');
             if (exam === 'MZ') {
                 lengthSelect.parentElement.style.opacity = '0.3';
@@ -203,9 +217,11 @@
                 lengthSelect.disabled = false;
             }
 
+            // Display loading state in the table
             tbody.innerHTML = '<tr><td colspan="4" class="p-12 text-center text-gray-600 font-mono text-[13px] animate-pulse">ZPRACOVÁVÁM DATA...</td></tr>';
 
             try {
+                // Construct API query string dynamically
                 let url = `/api/ulohy/analyza?zkouska=${exam}&predmet=${subject}`;
                 if (year !== "") url += `&rok=${year}`;
                 if (term !== "") url += `&termin=${term}`;
@@ -214,27 +230,35 @@
                 const response = await fetch(url);
                 let data = await response.json();
 
+                // Handle API errors gracefully
                 if (data.detail || data.error) {
                     tbody.innerHTML = `<tr><td colspan="4" class="p-12 text-center text-red-400 font-mono text-[13px]">${data.error || "CHYBNÉ PARAMETRY"}</td></tr>`;
                     return;
                 }
 
+                // Handle empty results
                 if (!data || data.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="4" class="p-12 text-center text-gray-500 font-mono text-[13px]">PRO TENTO VÝBĚR NEBYLY NALEZENY ŽÁDNÉ ÚLOHY</td></tr>';
                     return;
                 }
 
+                // Client-side sorting logic
                 if (sortOrder === 'easiest') {
                     data.sort((a, b) => b.uspesnost - a.uspesnost);
                 } else if (sortOrder === 'number') {
+                    // Alphanumeric sorting to handle complex task IDs (e.g., "16.3" before "17")
                     data.sort((a, b) => String(a.id_ulohy).localeCompare(String(b.id_ulohy), undefined, {numeric: true, sensitivity: 'base'}));
                 } else {
+                    // Default: Hardest tasks first
                     data.sort((a, b) => a.uspesnost - b.uspesnost);
                 }
 
+                // Clear table before rendering new data
                 tbody.innerHTML = '';
                 
+                // Render table rows
                 data.forEach(task => {
+                    // Dynamic coloring based on task difficulty thresholds
                     let colorClass = 'bg-emerald-500'; 
                     let textColorClass = 'text-emerald-400';
                     if (task.uspesnost < 60) { colorClass = 'bg-amber-400'; textColorClass = 'text-amber-400'; }
@@ -266,6 +290,7 @@
             }
         }
         
+        // Attach event listeners to trigger refetch when filters change
         document.getElementById('filter-exam').addEventListener('change', fetchTasks);
         document.getElementById('filter-subject').addEventListener('change', fetchTasks);
         document.getElementById('filter-year').addEventListener('change', fetchTasks);
@@ -273,6 +298,7 @@
         document.getElementById('filter-term').addEventListener('change', fetchTasks);
         document.getElementById('filter-sort').addEventListener('change', fetchTasks);
         
+        // Initialize application state and fetch data
         loadFiltersFromURL();
         fetchTasks();
     </script>
