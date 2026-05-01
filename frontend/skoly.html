@@ -838,18 +838,6 @@
          * Initializes the application by loading regions and checking URL parameters for direct school routing.
          */
         async function init() {
-            // Note: priority JSON data loading was moved to the Backend to enhance performance and security
-            // try {
-            //     const prioRes = await fetch('data/skoly_priority.json');
-            //     if (prioRes.ok) {
-            //         globalPriorityData = await prioRes.json();
-            //     } else {
-            //         console.warn("Priority JSON file could not be loaded. (Error " + prioRes.status + ")");
-            //     }
-            // } catch(e) { 
-            //     console.warn("Failed to find Priority JSON file.", e); 
-            // }
-
             await loadRegions();
             
             // If REDIZO parameter exists in URL, load specific school profile immediately

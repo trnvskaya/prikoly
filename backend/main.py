@@ -61,16 +61,13 @@ except Exception as e:
     logging.error(f"Error loading datasets: {e}")
 
 
-# ==========================================
-# ENDPOINTS: DASHBOARD STATS
-# ==========================================
 @app.get("/api/statistiky", response_model=Dict[str, str])
 def get_dashboard_stats():
     """
-    Dynamically calculates the total number of analyzed records.
+    Dynamically calculates the total volume of analyzed item-level graduation records.
+    Returns a formatted number string (e.g., '577 000') for the main dashboard display.
     """
     total_count = len(df_graduation_detailed)
-
     # Format the number for better readability (adds spaces as thousands separators)
     formatted_number = f"{total_count:,}".replace(",", " ")
     
@@ -155,17 +152,19 @@ def get_school_profile(target_redizo: str):
 # ==========================================
 # ENDPOINTS: TASKS ANALYSIS (JSON DATA)
 # ==========================================
+
 @app.get("/api/ulohy/analyza", response_model=List[Dict[str, Any]])
 async def get_tasks_analysis(
     exam: str = Query("JPZ", alias="zkouska"), 
     subject: str = Query("MA", alias="predmet"), 
     year: Optional[int] = Query(None, alias="rok"),
     study_length: Optional[str] = Query(None, alias="delka_studia"),
-    term: Optional[str] = Query(None, alias="termin")
+    term: Optional[str] = Query(None, alias="termin") 
 ):
     """
-    Analyzes and filters individual task difficulty based on exact parameters.
-    Reads directly from in-memory JSON data.
+    Analyzes and filters the difficulty level of individual test tasks.
+    Operates on pre-processed item-level data of applicants and graduates.
+    Uses aliases to maintain Czech RESTful URL parameters for the frontend.
     """
     if not tasks_data_in_memory:
         return [{"error": "Source data for tasks analysis is missing in memory."}]
