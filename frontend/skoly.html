@@ -53,10 +53,10 @@
                     Data Školství
                 </div>
                 <div class="hidden md:flex space-x-6 text-[13px] font-medium text-gray-400">
-                <a href="index.html" class="hover:text-white transition-colors">Hlavní stránka</a>
-                <a href="skoly.html" class="text-white">Přehled institucí</a>
-                <a href="ulohy.html" class="hover:text-white transition-colors">Složitost úloh</a>
-                <a href="srovnani.html" class="hover:text-white transition-colors">Srovnávač</a>
+                <a href="index.html?v=2" class="hover:text-white transition-colors">Hlavní stránka</a>
+                <a href="skoly.html?v=2" class="text-white">Přehled institucí</a>
+                <a href="ulohy.html?v=2" class="hover:text-white transition-colors">Složitost úloh</a>
+                <a href="srovnani.html?v=2" class="hover:text-white transition-colors">Srovnávač</a>
             </div>
             </div>
         </div>
@@ -329,13 +329,17 @@
          * Filters the school list based on user search input (by Name, REDIZO, or City).
          */
         searchInput.addEventListener('input', (e) => {
-            const term = e.target.value.toLowerCase().trim();
+            const term = e.target.value.toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            
             const filtered = currentSchoolsData.filter(s => {
-                const name = (s['NAZEV SKOLY'] || "").toLowerCase();
+                const name = (s['NAZEV SKOLY'] || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
                 const redizo = (s.REDIZO || "").toLowerCase();
-                const obec = (s.OBEC || s.MISTO || "").toLowerCase();
-                return name.includes(term) || redizo.includes(term) || obec.includes(term);
+                const obec = (s.OBEC || s.MISTO || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                const ulice = (s.ULICE || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+                return name.includes(term) || redizo.includes(term) || obec.includes(term) || ulice.includes(term);
             });
+            
             renderOptionsList(filtered);
         });
 
@@ -784,15 +788,36 @@
 
                 // --- MINIMUM ADMISSION POINTS CHART ---
                 // Filter out empty or NaN point values to avoid chart rendering errors
-                let pData = (data.prijimacky || []).filter(d => d['CJ - min - prijati'] !== "" && d['CJ - min - prijati'] !== null && !isNaN(parseFloat(d['CJ - min - prijati'])));
+                let pData = (data.prijimacky || []).filter(d => 
+                    d['CJ - min - prijati'] !== "" && d['CJ - min - prijati'] !== null && !isNaN(parseFloat(d['CJ - min - prijati']))
+                );
                 pData.sort((a,b) => (a.ROK || 0) - (b.ROK || 0));
 
-                const pointsData = pData.map(d => ({
-                    rok: String(d.ROK),
-                    cj: parseFloat(d['CJ - min - prijati']) || 0,
-                    ma: parseFloat(d['MA - min - prijati']) || 0,
-                    obor: d['NAZEV OBORU'] || d['ZAMERENI'] || 'Obor'
-                }));
+                const pointsData = pData.map(d => {
+                    let cj_val = parseFloat(d['CJ - min - prijati']) || 0;
+                    let ma_val = parseFloat(d['MA - min - prijati']) || 0;
+                    
+                    let celkem_pct = parseFloat(d['CJ+MA - % skor - minimum - prijati']);
+                    let celkem_min = parseFloat(d['CJ+MA - min - prijati']);
+                    
+                    let celkem_val = 0;
+                    
+                    if (!isNaN(celkem_pct)) {
+                        celkem_val = celkem_pct > 100 ? celkem_pct / 2 : celkem_pct;
+                    } else if (!isNaN(celkem_min)) {
+                        celkem_val = celkem_min > 100 ? celkem_min / 2 : celkem_min;
+                    } else {
+                        celkem_val = cj_val + ma_val;
+                    }
+
+                    return {
+                        rok: String(d.ROK),
+                        cj: cj_val,
+                        ma: ma_val,
+                        celkem: celkem_val,
+                        obor: d['NAZEV OBORU'] || d['ZAMERENI'] || 'Obor'
+                    };
+                });
 
                 const osyXPoints = pointsData.map(d => `${d.rok}`);
 
@@ -809,20 +834,48 @@
                             return res;
                         }
                     },
-                    legend: { data: ['Český jazyk (min)', 'Matematika (min)'], bottom: 0, textStyle: { color: '#666', fontSize: 11 }, icon: 'circle', itemGap: 25 },
+                    legend: { 
+                        data: ['Celkem ČJ+MA (min)', 'Český jazyk (min)', 'Matematika (min)'], 
+                        bottom: 0, 
+                        textStyle: { color: '#666', fontSize: 11 }, 
+                        icon: 'circle', 
+                        itemGap: 25 
+                    },
                     grid: { left: '2%', right: '2%', bottom: '15%', top: '10%', containLabel: true },
                     xAxis: {
                         type: 'category', data: osyXPoints, axisLine: { lineStyle: { color: '#222' } },
                         axisLabel: { color: '#666', interval: 0, formatter: (value, index) => (index > 0 && osyXPoints[index - 1] === value) ? '' : value }
                     },
-                    yAxis: { type: 'value', name: 'Body', nameTextStyle: { color: '#666' }, splitLine: { lineStyle: { color: '#1a1a1a' } }, axisLabel: { color: '#666' } },
+                    yAxis: { type: 'value', name: 'Body', max: 100, nameTextStyle: { color: '#666' }, splitLine: { lineStyle: { color: '#1a1a1a' } }, axisLabel: { color: '#666' } },
                     series: [
-                        { name: 'Český jazyk (min)', type: 'line', data: pointsData.map(d => d.cj), itemStyle: { color: '#f87171' }, symbolSize: 8, lineStyle: { width: 2 } },
-                        { name: 'Matematika (min)', type: 'line', data: pointsData.map(d => d.ma), itemStyle: { color: '#60a5fa' }, symbolSize: 8, lineStyle: { width: 2 } }
+                        { 
+                            name: 'Celkem ČJ+MA (min)', 
+                            type: 'line', 
+                            data: pointsData.map(d => d.celkem), 
+                            itemStyle: { color: '#c084fc' }, // Fialová
+                            symbolSize: 10, 
+                            lineStyle: { width: 3 } 
+                        },
+                        { 
+                            name: 'Český jazyk (min)', 
+                            type: 'line', 
+                            data: pointsData.map(d => d.cj), 
+                            itemStyle: { color: '#f87171' }, // Červená
+                            symbolSize: 8, 
+                            lineStyle: { width: 2, type: 'dashed' } 
+                        },
+                        { 
+                            name: 'Matematika (min)', 
+                            type: 'line', 
+                            data: pointsData.map(d => d.ma), 
+                            itemStyle: { color: '#60a5fa' }, // Modrá
+                            symbolSize: 8, 
+                            lineStyle: { width: 2, type: 'dashed' } 
+                        }
                     ]
                 });
 
-            } catch (e) { 
+            } catch (e) {
                 console.error("Rendering Error:", e);
                 [chartStructure, chartDemand, chartMaturity, chartPoints, chartPriority, chartDuvody].forEach(g => {
                     g.hideLoading();

@@ -44,10 +44,10 @@
                     Data Školství
                 </div>
                 <div class="hidden md:flex space-x-6 text-[13px] font-medium text-gray-400">
-                <a href="index.html" class="hover:text-white transition-colors">Hlavní stránka</a>
-                <a href="skoly.html" class="hover:text-white transition-colors">Přehled institucí</a>
-                <a href="ulohy.html" class="hover:text-white transition-colors">Složitost úloh</a>
-                <a href="srovnani.html" class="text-white">Srovnávač</a>
+                <a href="index.html?v=2" class="hover:text-white transition-colors">Hlavní stránka</a>
+                <a href="skoly.html?v=2" class="hover:text-white transition-colors">Přehled institucí</a>
+                <a href="ulohy.html?v=2" class="hover:text-white transition-colors">Složitost úloh</a>
+                <a href="srovnani.html?v=2" class="text-white">Srovnávač</a>
             </div>
             </div>
         </div>
@@ -130,9 +130,15 @@
                     <div class="space-y-8 flex-grow">
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Maturitní úspěšnost</div><div id="metric-A-maturita" class="text-4xl text-white font-light tracking-tight">- %</div></div>
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Index poptávky</div><div id="metric-A-index" class="text-4xl text-indigo-400 font-light font-mono tracking-tight">- x</div></div>
-                        <div class="grid grid-cols-2 gap-6 pt-6 border-t border-hairline mt-auto">
-                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Český jazyk</div><div id="metric-A-jpz-cj" class="text-2xl text-gray-300 font-light">-</div></div>
-                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Matematika</div><div id="metric-A-jpz-ma" class="text-2xl text-gray-300 font-light">-</div></div>
+                        <div class="pt-6 border-t border-hairline mt-auto space-y-4">
+                            <div>
+                                <div class="text-[11px] font-mono text-purple-400 uppercase mb-1">Celkové minimum (ČJ+MA)</div>
+                                <div id="metric-A-jpz-celkem" class="text-3xl text-purple-300 font-light tracking-tight">-</div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-6">
+                                <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">minimální body – Český jazyk</div><div id="metric-A-jpz-cj" class="text-xl text-gray-300 font-light">-</div></div>
+                                <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">minimální body – Matematika</div><div id="metric-A-jpz-ma" class="text-xl text-gray-300 font-light">-</div></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -157,9 +163,15 @@
                     <div class="space-y-8 flex-grow">
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Maturitní úspěšnost</div><div id="metric-B-maturita" class="text-4xl text-white font-light tracking-tight">- %</div></div>
                         <div><div class="text-[11px] font-mono text-gray-500 uppercase mb-2">Index poptávky</div><div id="metric-B-index" class="text-4xl text-teal-400 font-light font-mono tracking-tight">- x</div></div>
-                        <div class="grid grid-cols-2 gap-6 pt-6 border-t border-hairline mt-auto">
-                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Český jazyk</div><div id="metric-B-jpz-cj" class="text-2xl text-gray-300 font-light">-</div></div>
-                            <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">Minimální body – Matematika</div><div id="metric-B-jpz-ma" class="text-2xl text-gray-300 font-light">-</div></div>
+                        <div class="pt-6 border-t border-hairline mt-auto space-y-4">
+                            <div>
+                                <div class="text-[11px] font-mono text-purple-400 uppercase mb-1">Celkové minimum (ČJ+MA)</div>
+                                <div id="metric-B-jpz-celkem" class="text-3xl text-purple-300 font-light tracking-tight">-</div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-6">
+                                <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">minimální body – Český jazyk</div><div id="metric-B-jpz-cj" class="text-xl text-gray-300 font-light">-</div></div>
+                                <div><div class="text-[10px] font-mono text-gray-500 uppercase mb-1">minimální body – Matematika</div><div id="metric-B-jpz-ma" class="text-xl text-gray-300 font-light">-</div></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -266,13 +278,17 @@
 
             // Filter institutions dynamically via search input
             search.addEventListener('input', (e) => {
-                const term = e.target.value.toLowerCase().trim();
+                const term = e.target.value.toLowerCase().trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                
                 const filtered = stateData[side].schools.filter(s => {
-                    const n = (s['NAZEV SKOLY'] || "").toLowerCase();
-                    const r = (s.REDIZO || "").toLowerCase();
-                    const o = (s.OBEC || s.MISTO || "").toLowerCase();
-                    return n.includes(term) || r.includes(term) || o.includes(term);
+
+                    const n = (s['NAZEV SKOLY'] || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                    const r = (s.REDIZO || "").toLowerCase(); // U čísel diakritiku řešit nemusíme
+                    const o = (s.OBEC || s.MISTO || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                    const u = (s.ULICE || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                    return n.includes(term) || r.includes(term) || o.includes(term) || u.includes(term);
                 });
+                
                 renderOptionsList(side, filtered);
             });
         }
@@ -478,7 +494,8 @@
          * Extracts and calculates core KPIs from raw school data payload.
          */
         function extractLatestMetrics(data) {
-            if(!data || !data.zajem || data.zajem.length === 0) return { kap: 0, pri: 0, ind: 0, mat: 0, jpz_cj: '-', jpz_ma: '-' };
+            // POJISTKA: Přidáno jpz_celkem: '-' pro případ, že škola nemá žádná data
+            if(!data || !data.zajem || data.zajem.length === 0) return { kap: 0, pri: 0, ind: 0, mat: 0, jpz_cj: '-', jpz_ma: '-', jpz_celkem: '-' };
             
             // Interest and Capacity Metrics
             const maxRokZajem = Math.max(...data.zajem.map(d => parseInt(d.ROK) || 0));
@@ -487,19 +504,16 @@
             let pri = dLatest.reduce((s, d) => s + (parseInt(d['PRIHLASKY CELKEM']) || 0), 0);
             let ind = dLatest.reduce((s, d) => s + (parseFloat(d['INDEX POPTAVKY']) || 0), 0) / (dLatest.length || 1);
             
-            // --- FIXED GRADUATION METRICS LOGIC ---
+            // Graduation Metrics Logic
             let mat = 0;
-            // 1. Filter only aggregated school data (preventing specific vocational distortions)
             let schoolData = (data.maturity || []).filter(d => 
                 d.trideni !== 'redizo_obor' && (!d.smo16 || d.smo16 === 'CELKEM')
             );
 
             if (schoolData.length > 0) {
-                // 2. Identify the most recent year
                 const maxYear = Math.max(...schoolData.map(d => parseInt(d.rok)));
                 const latestYearData = schoolData.filter(d => parseInt(d.rok) === maxYear);
 
-                // 3. CRITICAL: Prioritize 'komplet' (all terms combined) over just 'jaro' (spring term)
                 let finalRecord = latestYearData.find(d => d.termin === 'komplet') || 
                                 latestYearData.find(d => d.termin === 'jaro') || 
                                 latestYearData[0];
@@ -508,21 +522,51 @@
                     mat = parseFloat(finalRecord.spolecna_cast_mz_celkem_podil_uspesnych_pct) || 0;
                 }
             }
-            // --- END OF FIX ---
 
             // Minimum Admission Points (JPZ)
-            let jpz_cj = '-', jpz_ma = '-';
-            if(data.prijimacky && data.prijimacky.length > 0) {
-                const maxRokJPZ = Math.max(...data.prijimacky.map(d => parseInt(d.ROK) || 0));
-                const pLatest = data.prijimacky.filter(d => parseInt(d.ROK) === maxRokJPZ);
-                const cjVal = Math.max(...pLatest.map(d => parseFloat(d['CJ - min - prijati'])).filter(v => !isNaN(v)));
-                const maVal = Math.max(...pLatest.map(d => parseFloat(d['MA - min - prijati'])).filter(v => !isNaN(v)));
+            let jpz_cj = '-', jpz_ma = '-', jpz_celkem = '-';
+            
+            if (data.prijimacky && data.prijimacky.length > 0) {
+                let pData = data.prijimacky.filter(d => 
+                    d['CJ - min - prijati'] !== "" && d['CJ - min - prijati'] !== null && !isNaN(parseFloat(d['CJ - min - prijati']))
+                );
                 
-                if (pLatest.length > 0 && isFinite(cjVal)) jpz_cj = cjVal.toFixed(1);
-                if (pLatest.length > 0 && isFinite(maVal)) jpz_ma = maVal.toFixed(1);
+                if (pData.length > 0) {
+                    const maxRokJPZ = Math.max(...pData.map(d => parseInt(d.ROK) || 0));
+                    const pLatest = pData.filter(d => parseInt(d.ROK) === maxRokJPZ);
+                    
+                    if (pLatest.length > 0) {
+                        const parsedLatest = pLatest.map(d => {
+                            let cj_val = parseFloat(d['CJ - min - prijati']) || 0;
+                            let ma_val = parseFloat(d['MA - min - prijati']) || 0;
+                            
+                            let celkem_pct = parseFloat(d['CJ+MA - % skor - minimum - prijati']);
+                            let celkem_min = parseFloat(d['CJ+MA - min - prijati']);
+                            let celkem_val = 0;
+                            
+                            if (!isNaN(celkem_pct)) {
+                                celkem_val = celkem_pct > 100 ? celkem_pct / 2 : celkem_pct;
+                            } else if (!isNaN(celkem_min)) {
+                                celkem_val = celkem_min > 100 ? celkem_min / 2 : celkem_min;
+                            } else {
+                                celkem_val = cj_val + ma_val;
+                            }
+                            
+                            return { cj: cj_val, ma: ma_val, celkem: celkem_val };
+                        });
+                        
+                        const finalCj = Math.max(...parsedLatest.map(p => p.cj));
+                        const finalMa = Math.max(...parsedLatest.map(p => p.ma));
+                        const finalCelkem = Math.max(...parsedLatest.map(p => p.celkem));
+
+                        jpz_cj = finalCj.toFixed(1);
+                        jpz_ma = finalMa.toFixed(1);
+                        jpz_celkem = finalCelkem.toFixed(1);
+                    }
+                }
             }
 
-            return { kap, pri, ind, mat, jpz_cj, jpz_ma, rok: maxRokZajem };
+            return { kap, pri, ind, mat, jpz_cj, jpz_ma, jpz_celkem, rok: maxRokZajem };
         }
 
         /**
@@ -555,11 +599,15 @@
             // Populate DOM Nodes with Extracted KPI Data
             document.getElementById('metric-A-maturita').innerText = isNaN(metA.mat) ? '-' : metA.mat.toFixed(1) + '%';
             document.getElementById('metric-A-index').innerText = isNaN(metA.ind) ? '-' : metA.ind.toFixed(2) + 'x';
+            // TOTO JSOU TY CHYBĚJÍCÍ ŘÁDKY:
+            document.getElementById('metric-A-jpz-celkem').innerText = metA.jpz_celkem !== '-' ? metA.jpz_celkem + ' b.' : '-';
             document.getElementById('metric-A-jpz-cj').innerText = metA.jpz_cj;
             document.getElementById('metric-A-jpz-ma').innerText = metA.jpz_ma;
 
             document.getElementById('metric-B-maturita').innerText = isNaN(metB.mat) ? '-' : metB.mat.toFixed(1) + '%';
             document.getElementById('metric-B-index').innerText = isNaN(metB.ind) ? '-' : metB.ind.toFixed(2) + 'x';
+            // TOTO JSOU TY CHYBĚJÍCÍ ŘÁDKY:
+            document.getElementById('metric-B-jpz-celkem').innerText = metB.jpz_celkem !== '-' ? metB.jpz_celkem + ' b.' : '-';
             document.getElementById('metric-B-jpz-cj').innerText = metB.jpz_cj;
             document.getElementById('metric-B-jpz-ma').innerText = metB.jpz_ma;
 

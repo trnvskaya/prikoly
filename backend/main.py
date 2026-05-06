@@ -106,18 +106,26 @@ def get_regions_list():
 
 @app.get("/api/seznam_skol/{target_region}", response_model=List[Dict[str, Any]])
 def get_schools_by_region(target_region: str):
-    """Returns a list of unique schools for a specific region, handling historical name changes."""
+    """Returns a list of unique schools for a specific region, handling historical name changes and addresses."""
     df_region = df_applications[df_applications['KRAJ'] == target_region]
     
     # 1. If the YEAR column exists, sort data so the newest year is on top
     if 'ROK' in df_region.columns:
         df_region = df_region.sort_values(by=['REDIZO', 'ROK'], ascending=[True, False])
         
+    # Definujeme sloupce, které chceme do frontendu poslat (pokud v datasetu existují)
+    desired_cols = ['REDIZO', 'NAZEV SKOLY', 'OBEC', 'MISTO', 'ULICE']
+    available_cols = [col for col in desired_cols if col in df_region.columns]
+        
     # 2. Remove duplicates strictly by REDIZO (keeping the first, i.e., newest record)
-    schools = df_region[['REDIZO', 'NAZEV SKOLY']].drop_duplicates(subset=['REDIZO'], keep='first')
+    schools = df_region[available_cols].drop_duplicates(subset=['REDIZO'], keep='first')
     
     # 3. Sort alphabetically for the frontend dropdown menu
     schools = schools.sort_values('NAZEV SKOLY')
+    
+    # 4. Nahradíme případné NaN (prázdné hodnoty) za prázdný string, 
+    # aby nedošlo k chybě při převodu do JSONu
+    schools = schools.fillna("")
     
     return schools.to_dict(orient="records")
 
